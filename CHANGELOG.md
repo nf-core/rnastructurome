@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - RT-stop runs with `--bowtie_all false` no longer fail at alignment: `--strata` is now passed to bowtie only with `-a`, `-m` or `-k` above 1, since bowtie 1 exits on it otherwise.
 - A `sample_group`/`replicate` group with more than one treated sample now stops with an error, as groups with more than one control already did. `rf-norm` takes one treated RC file, so every treated sample after the first was silently left out of the reactivities; give runs of the same sample the same `sample` name so they are concatenated.
 - `AVERAGE_WIG` now averages replicate WIGs one chromosome at a time instead of loading every replicate genome-wide, which ran out of memory at 96 GB on six human replicates. The output is unchanged.
+- `RNAFRAMEWORK_RFCORRELATE` now builds its per-replicate folders with one batched `ln` instead of a `perl` and an `ln` call per transcript XML, which on a whole human transcriptome took over three hours before `rf-correlate` started.
 
 ### `Dependencies`
 
