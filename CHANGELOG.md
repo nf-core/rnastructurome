@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `AVERAGE_WIG` now averages replicate WIGs one chromosome at a time instead of loading every replicate genome-wide, which ran out of memory at 96 GB on six human replicates. The output is unchanged.
 - `RNAFRAMEWORK_RFCORRELATE` now builds its per-replicate folders with one batched `ln` instead of a `perl` and an `ln` call per transcript XML, which on a whole human transcriptome took over three hours before `rf-correlate` started.
 - `RNAFRAMEWORK_RFFOLD` builds its `experiment*/` and expected-transcript folders the same way, as it had the same per-XML loop.
+- MaP reads on the default genome route are no longer also counted on overlapping antisense transcripts. STAR's `TranscriptomeSAM` output places each read on every overlapping transcript, on either strand, and `rf-count -m` keeps reverse-strand alignments, so the antisense transcript got the read's mutations complemented (A and C read as T and G). `RSeQC infer_experiment` now runs on the default route too, and stranded MaP samples keep only sense-oriented alignments before `rf-count`. Unstranded MaP samples get a warning. RT-stop samples were not affected, as `rf-count` drops reverse-strand alignments in RT-stop mode.
 
 ### `Dependencies`
 
