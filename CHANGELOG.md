@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### `Added`
 
+### `Changed`
+
+- The default `rf-fold` slope/intercept for DMS changes from `4.6`/`-2` to `3.0`/`-0.6`, and the NAI intercept from `-0.8` to `-0.6`. Both were chosen with `rf-jackknife` over public DMS and NAI datasets, scored against comparative (CRW) rRNA and Rfam structures. Refolding whole transcripts, the new DMS default agreed better with the reference structures in 9 of 11 DMS datasets (mean mFMI +0.050), with no dataset worse by more than 0.016; the NAI change gained less (+0.010) and no dataset lost more than 0.016. Results change for DMS and NAI samples; set `--rffold_slope 4.6 --rffold_intercept -2` (DMS) or `--rffold_intercept -0.8` (NAI) to reproduce earlier releases.
+
 ### `Fixed`
 
 - A gzipped local `--gtf` now goes through `GTF_SANITIZE`, which writes it out as plain text, for every organism. Before, only yeast did, so on the genome route gffread wrote an empty transcript FASTA and STAR rejected the GTF.
