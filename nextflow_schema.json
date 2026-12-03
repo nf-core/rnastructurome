@@ -920,11 +920,11 @@
                 },
                 "rffold_slope": {
                     "type": "number",
-                    "description": "Slope for reactivity-to-folding-constraint conversion in rf-fold (`-sl`). Auto by `chemical`: DMS 4.6, NAI 2.2, 2A3 1, other/unset 1.8. Overridden by jackknife calibration when available."
+                    "description": "Slope for reactivity-to-folding-constraint conversion in rf-fold (`-sl`). Auto by `chemical`: DMS 3.0, NAI 2.2, 2A3 1, other/unset 1.8. Overridden by jackknife calibration when available."
                 },
                 "rffold_intercept": {
                     "type": "number",
-                    "description": "Intercept for reactivity-to-folding-constraint conversion in rf-fold (`-in`). Auto by `chemical`: DMS -2, NAI -0.8, 2A3 -0.4, other/unset -0.6. Overridden by jackknife calibration when available."
+                    "description": "Intercept for reactivity-to-folding-constraint conversion in rf-fold (`-in`). Auto by `chemical`: DMS -0.6, NAI -0.6, 2A3 -0.4, other/unset -0.6. Overridden by jackknife calibration when available."
                 },
                 "rffold_vienna_rnaplot": {
                     "type": "string",
