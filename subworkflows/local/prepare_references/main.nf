@@ -11,6 +11,7 @@ include { FASTA_SANITIZE as FASTA_SANITIZE_LOCAL   } from '../../../modules/loca
 include { FASTA_SANITIZE as FASTA_SANITIZE_ENSEMBL } from '../../../modules/local/fasta/sanitize/main'
 include { FASTA_SANITIZE as FASTA_SANITIZE_NCBI    } from '../../../modules/local/fasta/sanitize/main'
 include { GTF_SANITIZE          } from '../../../modules/local/gtf/sanitize/main'
+include { GTF_CHECK_GENOME      } from '../../../modules/local/gtf/check_genome/main'
 include { FASTA_SORT as FASTA_SORT_LOCAL   } from '../../../modules/local/fasta/sort/main'
 include { FASTA_SORT as FASTA_SORT_ENSEMBL } from '../../../modules/local/fasta/sort/main'
 include { FASTA_SORT as FASTA_SORT_NCBI    } from '../../../modules/local/fasta/sort/main'
@@ -32,6 +33,11 @@ include { resolveReferenceKey        } from '../utils_nfcore_rnastructurome_pipe
 // no-op sanitize pass.
 def idSanitizeOrganisms() {
     ['saccharomyces_cerevisiae']
+}
+
+// Pinned genebuild for an Ensembl species, used only while --ensembl_release is left at current/latest
+def genomePin(species) {
+    params.ensembl_release?.toString() in ['current', 'latest'] ? params.ensembl_genome_pins?.get(species?.toString()) : null
 }
 
 workflow PREPARE_REFERENCES {
@@ -90,10 +96,11 @@ workflow PREPARE_REFERENCES {
     // ch_reference_genome_fasta_keyed is populated after sorting (see FASTA_SORT_ENSEMBL block below).
     if (!transcriptome) {
         ENSEMBL_GENOME(
-            ch_reference_ensembl_input,
+            ch_reference_ensembl_input.map { meta, species -> [ meta + [genome_pin: genomePin(species)], species ] },
             [
-                ensembl_release : params.ensembl_release,
-                ensembl_base_url: params.ensembl_base_url
+                ensembl_release           : params.ensembl_release,
+                ensembl_base_url          : params.ensembl_base_url,
+                ensembl_organisms_base_url: params.ensembl_organisms_base_url
             ]
         )
         ch_ensembl_not_found        = ENSEMBL_GENOME.out.not_found
@@ -149,11 +156,13 @@ workflow PREPARE_REFERENCES {
                     original_organism: original_organism ], ensembl_species ]
             }
 
+        // same pin as the genome, so a downloaded annotation always belongs to the downloaded genome
         ENSEMBL_GTF (
-            ch_reference_gtf_ensembl_input,
+            ch_reference_gtf_ensembl_input.map { meta, species -> [ meta + [genome_pin: genomePin(species)], species ] },
             [
-                ensembl_release : params.ensembl_release,
-                ensembl_base_url: params.ensembl_base_url
+                ensembl_release           : params.ensembl_release,
+                ensembl_base_url          : params.ensembl_base_url,
+                ensembl_organisms_base_url: params.ensembl_organisms_base_url
             ]
         )
         ch_ensembl_gtf_source_urls = ENSEMBL_GTF.out.source_urls
@@ -327,11 +336,20 @@ workflow PREPARE_REFERENCES {
     def ch_bowtie2_index_map = channel.value([:])
 
     if (!transcriptome) {
+        // A GTF from another assembly or with other contig names would map silently and misplace every record, so a failed check stops the run before STAR
+        GTF_CHECK_GENOME(
+            ch_reference_genome_fasta_keyed
+                .join(ch_reference_gtf_keyed)
+                .map { _key, fasta_tuple, gtf_tuple -> [ gtf_tuple[0], gtf_tuple[1], fasta_tuple[1] ] }
+        )
+        def ch_gtf_checked_keyed = GTF_CHECK_GENOME.out.report.map { meta, _report -> [ meta.id.toString(), true ] }
+
         // Build one STAR index per reference using the genome FASTA + GTF (Ensembl soft-masked
-        // toplevel assembly, or the NCBI FASTA for bacteria/viruses).
+        // toplevel assembly, or the NCBI FASTA for bacteria/viruses), after its GTF check.
         def ch_star_build = ch_reference_genome_fasta_keyed
             .join(ch_reference_gtf_keyed, remainder: true)
-            .map { key, fasta_tuple, gtf_tuple ->
+            .join(ch_gtf_checked_keyed, remainder: true)
+            .map { key, fasta_tuple, gtf_tuple, _checked ->
                 def fasta_meta = fasta_tuple[0]
                 def fasta      = fasta_tuple[1]
                 def gtf_meta   = gtf_tuple ? gtf_tuple[0] : [id: "${key}_gtf"]

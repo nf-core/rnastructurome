@@ -11,7 +11,11 @@ import shutil
 import sys
 import urllib.error
 import urllib.request
+import os
 import re
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ensembl_organisms  # noqa: E402
 
 
 class EnsemblSpeciesNotFound(Exception):
@@ -48,6 +52,8 @@ def parse_args() -> argparse.Namespace:
                         help="Touched (empty) when the species is absent from all Ensembl FTPs; "
                              "process exits 0 and a fallback is triggered by the pipeline.")
     parser.add_argument("--base-url-override", default=None, help=argparse.SUPPRESS)
+    parser.add_argument("--pin", default="", help="Genome pin <accession>/<provider>/<genebuild> on the accession-keyed Ensembl FTP; skips species lookup")
+    parser.add_argument("--organisms-base-url", default=ensembl_organisms.DEFAULT_BASE_URL, help="Base URL of the accession-keyed Ensembl FTP")
     return parser.parse_args()
 
 
@@ -133,7 +139,16 @@ def _find_species_genome(base_url: str, release: str, species: str) -> tuple[str
         except Exception:
             continue
         all_dirs = re.findall(r'href="([a-z][a-z0-9_]+)/"', listing)
-        for d in sorted(d for d in all_dirs if d == species or d.startswith(prefix)):
+        candidates = sorted(d for d in all_dirs if d == species or d.startswith(prefix))
+        # EnsemblGenomes divisions such as fungi nest species in <division>_<group>_collection/ dirs
+        for collection in sorted(d for d in all_dirs if re.match(r"[a-z]+_[a-z0-9]+_collection$", d)):
+            try:
+                coll_listing = fetch_text(f"{root}{collection}/", timeout=30)
+            except Exception:
+                continue
+            coll_dirs = re.findall(r'href="([a-z][a-z0-9_]+)/"', coll_listing)
+            candidates += [f"{collection}/{d}" for d in sorted(coll_dirs) if d == species or d.startswith(prefix)]
+        for d in candidates:
             url = _find_genome_in_dna_dir(f"{src_url}/{src_release_path}/{d}/dna/")
             if url:
                 print(
@@ -147,8 +162,24 @@ def _find_species_genome(base_url: str, release: str, species: str) -> tuple[str
     )
 
 
+def download_pinned(args: argparse.Namespace) -> int:
+    # pinned genome: softmasked FASTA of exactly that accession and genebuild, md5-checked against md5sum.txt
+    dir_url = ensembl_organisms.pin_dir(args.organisms_base_url, args.pin, "genome")
+    url = f"{dir_url}softmasked.fa.bgz"
+    md5 = ensembl_organisms.expected_md5(dir_url, "softmasked.fa.bgz")
+    if md5 is None:
+        print(f"[ENSEMBL_GENOME] warning: softmasked.fa.bgz not listed in {dir_url}md5sum.txt; downloading unverified", file=sys.stderr)
+    got = ensembl_organisms.download_verified(url, args.output, md5, decompress=True)
+    print(f"[ENSEMBL_GENOME] Pinned genome {args.pin}: {url} (md5 {got})", file=sys.stderr)
+    with open(args.source_url, "w", encoding="utf-8") as fh:
+        fh.write(f"{url}\n")
+    return 0
+
+
 def main() -> int:
     args = parse_args()
+    if args.pin:
+        return download_pinned(args)
     species  = args.species.strip().lower().replace(" ", "_")
     release  = args.release.strip()
     base_url = (args.base_url_override or args.base_url).rstrip("/")

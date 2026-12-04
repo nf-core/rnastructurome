@@ -4,10 +4,14 @@
 from __future__ import annotations
 
 import argparse
+import os
 import re
 import sys
 import urllib.error
 import urllib.request
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ensembl_organisms  # noqa: E402
 
 
 class EnsemblSpeciesNotFound(Exception):
@@ -38,6 +42,8 @@ def parse_args() -> argparse.Namespace:
         help="Path to write (empty) when the species is absent from all Ensembl FTPs; "
              "process exits 0 and GTF is silently skipped for this reference.",
     )
+    parser.add_argument("--pin", default="", help="Genome pin <accession>/<provider>/<genebuild> on the accession-keyed Ensembl FTP; skips species lookup")
+    parser.add_argument("--organisms-base-url", default=ensembl_organisms.DEFAULT_BASE_URL, help="Base URL of the accession-keyed Ensembl FTP")
     return parser.parse_args()
 
 
@@ -130,6 +136,35 @@ def _try_bacteria(release: str, species: str) -> tuple[str, str]:
     )
 
 
+def _try_eg_collections(release: str, species: str) -> tuple[str, str, str]:
+    """Search EnsemblGenomes <division>_<group>_collection/ dirs (e.g. fungi) for *species* or a
+    strain/assembly-suffixed variant; return (species_root_url, gtf_name, division_name)."""
+    release_path = release_path_for_value(release)
+    prefix = f"{species}_"
+    for division_name, division_base in _EG_FLAT_DIVISIONS:
+        root = f"{division_base}/{release_path}/"
+        try:
+            listing = fetch_text(root, timeout=30)
+        except Exception:
+            continue
+        all_dirs = re.findall(r'href="([a-z][a-z0-9_]+)/"', listing)
+        for collection in sorted(d for d in all_dirs if re.match(r"[a-z]+_[a-z0-9]+_collection$", d)):
+            try:
+                coll_listing = fetch_text(f"{root}{collection}/", timeout=30)
+            except Exception:
+                continue
+            coll_dirs = re.findall(r'href="([a-z][a-z0-9_]+)/"', coll_listing)
+            for d in sorted(d for d in coll_dirs if d == species or d.startswith(prefix)):
+                species_root = f"{root}{collection}/{d}/"
+                try:
+                    gtf_name = _find_gtf_in_listing(species_root, timeout=10)
+                except (EnsemblSpeciesNotFound, RuntimeError):
+                    continue
+                print(f"[ENSEMBL_GTF] '{species}' matched '{collection}/{d}' on EnsemblGenomes/{division_name}.", file=sys.stderr)
+                return species_root, gtf_name, division_name
+    raise EnsemblSpeciesNotFound(f"Species '{species}' GTF not found in any EnsemblGenomes collection")
+
+
 def _find_species(base_url: str, release: str, species: str) -> tuple[str, str, str]:
     """Try every Ensembl source in priority order.
 
@@ -149,6 +184,12 @@ def _find_species(base_url: str, release: str, species: str) -> tuple[str, str, 
             continue
 
     try:
+        species_root, gtf_name, division_name = _try_eg_collections(release, species)
+        return species_root, gtf_name, f"EnsemblGenomes/{division_name}"
+    except EnsemblSpeciesNotFound:
+        pass
+
+    try:
         species_root, gtf_name = _try_bacteria(release, species)
         return species_root, gtf_name, "EnsemblBacteria"
     except EnsemblSpeciesNotFound:
@@ -159,8 +200,24 @@ def _find_species(base_url: str, release: str, species: str) -> tuple[str, str, 
     )
 
 
+def download_pinned(args: argparse.Namespace) -> int:
+    # pinned annotation: the genebuild's genes.gtf.gz, kept gzipped (the module decompresses), md5-checked
+    dir_url = ensembl_organisms.pin_dir(args.organisms_base_url, args.pin, "geneset")
+    url = f"{dir_url}genes.gtf.gz"
+    md5 = ensembl_organisms.expected_md5(dir_url, "genes.gtf.gz")
+    if md5 is None:
+        print(f"[ENSEMBL_GTF] warning: genes.gtf.gz not listed in {dir_url}md5sum.txt; downloading unverified", file=sys.stderr)
+    got = ensembl_organisms.download_verified(url, args.output, md5, decompress=False)
+    print(f"[ENSEMBL_GTF] Pinned annotation {args.pin}: {url} (md5 {got})", file=sys.stderr)
+    with open(args.source_urls, "w", encoding="utf-8") as handle:
+        handle.write(f"{url}\n")
+    return 0
+
+
 def main() -> int:
     args = parse_args()
+    if args.pin:
+        return download_pinned(args)
     species = args.species.strip().lower().replace(" ", "_")
     release = args.release.strip()
     base_url = args.base_url.rstrip("/")

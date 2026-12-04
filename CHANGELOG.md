@@ -3,6 +3,18 @@
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## v2.0.0dev - [unreleased]
+
+### `Added`
+
+- Genomes and annotations are pinned for 32 organisms: those most used in chemical probing (human, mouse, zebrafish, budding yeast, _Arabidopsis_, rice and durum wheat) and other common model organisms (among them rat, fruit fly, _C. elegans_, chicken, _Xenopus_, fission yeast, _P. falciparum_, maize and bread wheat; the full list is in `docs/usage.md`): each is downloaded from one genebuild on the accession-keyed Ensembl FTP (`conf/ensembl_genomes.config`) and checked against its `md5sum.txt`, so runs of the same pipeline version use the same files. Before, every run took the newest Ensembl release. The versions report now gives the pin in place of `current`. Setting `--ensembl_release` to a release number turns the pins off. Downloads from that FTP are retried with increasing waits, as it drops connections now and then.
+- Each GTF is checked against its genome before the STAR index is built (`GTF_CHECK_GENOME`): a GTF contig missing from the FASTA, or a feature past a contig's end, stops the run with the reason in `reference/<reference>.gtf_genome_check.tsv`. A GTF from another assembly or with other contig names used to map without error and misplace every record.
+- Short dengue strain keys (`dengue_virus_eden2402`, `dengue_virus_eden3295`, `dengue_virus_eden863`, `dengue_virus_eden2270`, `dengue_virus_s16803`) resolve to their GenBank genomes.
+
+### `Fixed`
+
+- Species in an EnsemblGenomes collection directory (for example most fungi) are now found when resolving a genome or GTF; before, only species directly under a division were.
+
 ## v1.1.0 - Copper Hairpin - [22 October 2026]
 
 Contributors: @Vicbeg. Reviewers: @vagkaratzas, @piplus2, @nschan, @d4straub.
