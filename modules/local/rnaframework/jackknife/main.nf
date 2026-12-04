@@ -27,7 +27,16 @@ process RNAFRAMEWORK_RFJACKKNIFE {
     export TERM="\${TERM:-xterm}"
     log_tmp="\$(mktemp "${prefix}_jackknife.XXXXXX.log")"
 
-    rf-jackknife \\
+    # rf-jackknife 2.9.8 counts the first of k references k times, the next k-1, ..., and skips range limits with a command-line step (dincarnato/RNAFramework#101); run a fixed copy, or the original if the fix no longer applies
+    rfjk_path="\$(perl -MCwd=abs_path -e 'print abs_path(shift)' "\$(command -v rf-jackknife)")"
+    rfjk=(rf-jackknife)
+    if rfjackknife_patch.pl "\${rfjk_path}" rf-jackknife.patched; then
+        rfjk=(perl -I "\$(dirname "\${rfjk_path}")/lib" rf-jackknife.patched)
+    else
+        echo "[RNAFRAMEWORK_RFJACKKNIFE] could not apply the rf-jackknife fix to \${rfjk_path}; running it unpatched" >&2
+    fi
+
+    "\${rfjk[@]}" \\
         -p ${task.cpus} \\
         -o ${prefix}_jackknife \\
         -ow \\
