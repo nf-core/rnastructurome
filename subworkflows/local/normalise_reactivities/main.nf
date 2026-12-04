@@ -182,7 +182,7 @@ workflow NORMALISE_REACTIVITIES {
             def hasDenatured  = denatured_rc ? true : false
             // Deferred from ch_group_meta: checked here so fuzzy pairing can supply the untreated first.
             if (hasDenatured && !hasUntreated) {
-                error("rf-norm requires an untreated sample for denatured controls in group '${group}'. No untreated was available (neither an exact sample_group+replicate match nor a fuzzy base-token fallback). Add an untreated sample or set --fuzzy_untreated_pairing false.")
+                error("rf-norm requires an untreated sample for denatured controls in group '${group}'. No untreated was available (neither an exact sample_group+replicate match nor a fuzzy base-token fallback). Add an untreated sample or leave --exact_untreated_pairing unset.")
             }
             def principle     = (base_meta.principle ?: '').toLowerCase()
             def scoringMethod = resolveRfNormScoreMethod(principle, hasUntreated)

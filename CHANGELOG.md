@@ -30,9 +30,37 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A sample whose profiles cover no `rf-eval` reference structure now gets an empty `rf-eval` table instead of failing the run.
 - `rf-jackknife` now weights every reference structure equally and tests the whole slope and intercept ranges. With several references in one call, RNA Framework 2.9.8 counted the first reference (in ID order) k times, the next k-1 times and so on, so the reported mean leaned towards whichever references sorted first; and because the pipeline passes `--slope-step` and `--intercept-step`, which `rf-jackknife` added in floating point, the default grid stopped at slope 4.8 and intercept -0.2. `RNAFRAMEWORK_RFJACKKNIFE` now runs a fixed copy (`bin/rfjackknife_patch.pl`), or the original with a warning if the fix no longer applies. Reported upstream as [dincarnato/RNAFramework#101](https://github.com/dincarnato/RNAFramework/issues/101).
 
+### `Parameters`
+
+Boolean options that were on by default are renamed so that every boolean defaults to `false`; the behaviour of a run with default settings does not change. Runs that set one of the old names must use the new name, inverted.
+
+| Old parameter                    | New parameter                            |
+| -------------------------------- | ---------------------------------------- |
+| `--four_base_dms`                | `--skip_four_base_dms`                   |
+| `--correlate_replicates`         | `--skip_correlate_replicates`            |
+| `--r2dt`                         | `--skip_r2dt`                            |
+| `--structextract_plot`           | `--skip_structextract_plot`              |
+| `--rffold_use_alifold`           | `--skip_rffold_alifold`                  |
+| `--rffold_dotplot`               | `--skip_rffold_dotplot`                  |
+| `--rffold_shannon_entropy`       | `--skip_rffold_shannon_entropy`          |
+| `--rfjackknife_pool_all`         | `--skip_rfjackknife_pool_all`            |
+| `--rfwiggle_report_zeroes`       | `--rfwiggle_skip_zeroes`                 |
+| `--rfjackknife_mfmi`             | `--rfjackknife_standard_fmi`             |
+| `--rfjackknife_relaxed`          | `--rfjackknife_strict_fmi`               |
+| `--rfjackknife_keep_lonelypairs` | `--rfjackknife_drop_lonelypairs`         |
+| `--rfeval_ignore_terminal`       | `--rfeval_include_terminal`              |
+| `--rfeval_keep_pseudoknots`      | `--rfeval_drop_pseudoknots`              |
+| `--rfeval_keep_lonelypairs`      | `--rfeval_drop_lonelypairs`              |
+| `--skip_markdup`                 | removed; use `--markdup`                 |
+| `--fuzzy_untreated_pairing`      | removed; use `--exact_untreated_pairing` |
+
 ### `Dependencies`
 
 ### `Deprecated`
+
+### `Removed`
+
+- `--skip_markdup` and `--fuzzy_untreated_pairing`, deprecated in v1.1.0, are removed; use `--markdup` and `--exact_untreated_pairing`.
 
 ## v1.1.0 - Copper Hairpin - [22 October 2026]
 
