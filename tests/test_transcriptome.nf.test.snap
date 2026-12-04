@@ -107,7 +107,7 @@
                     "python": "3.12.12"
                 },
                 "Workflow": {
-                    "nf-core/rnastructurome": "v1.1.1dev"
+                    "nf-core/rnastructurome": "v2.0.0dev"
                 }
             },
             [
