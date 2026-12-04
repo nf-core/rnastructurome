@@ -91,6 +91,14 @@ process R2DT {
         --out-dir       ${prefix}_r2dt \\
         2>&1 | tee -a ${prefix}_r2dt.log
 
+    # Keep R2DT's RNA 2D JSON layout next to each coloured SVG (for RNAcanvas, RNAvigate), named as r2dt_colour_svg.py names the SVG
+    for _j in r2dt_raw/results/json/*.colored.json; do
+        [[ -f "\$_j" ]] || continue
+        _base=\$(basename "\$_j" .colored.json)
+        _tid=\${_base%%-*}
+        if [[ -f "${prefix}_r2dt/\${_tid}.svg" ]]; then cp "\$_j" "${prefix}_r2dt/\${_tid}.json"; fi
+    done
+
     # Write the list of transcript IDs coloured, and record whether we produced any.
     # Remove the output directory if empty so optional: true suppresses publishing.
     : > r2dt_drawn_ids.txt
@@ -115,7 +123,7 @@ process R2DT {
     prefix = task.ext.prefix ?: "${meta.id}"
     """
     mkdir -p ${prefix}_r2dt
-    touch ${prefix}_r2dt/stub_URS000035F234.svg
+    touch ${prefix}_r2dt/stub_URS000035F234.svg ${prefix}_r2dt/stub_URS000035F234.json
     echo "stub_URS000035F234" > r2dt_drawn_ids.txt
     echo "[R2DT] Extracted 1/1 sequences for template search" > ${prefix}_r2dt.log
     echo "[R2DT colour] 1 SVGs coloured, 0 skipped (no reactivity data or empty SVG)" >> ${prefix}_r2dt.log
