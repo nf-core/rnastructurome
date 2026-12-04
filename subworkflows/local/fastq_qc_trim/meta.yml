@@ -37,6 +37,10 @@ output:
       type: channel
       description: |
         QC files collected for MultiQC.
+  - fastqc_post_zip:
+      type: channel
+      description: |
+        Post-trim FastQC zips, for the QC gate. Structure: [ val(meta), path(zip) ]
 authors:
   - "@vicbeg"
 maintainers:

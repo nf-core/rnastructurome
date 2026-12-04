@@ -68,6 +68,7 @@ All paths are relative to the top-level output directory specified with `--outdi
 │       └── plots/                     (if --rfeval_img)
 ├── multiqc/
 └── pipeline_info/
+    └── qc_gate/                       (unless --qc_gate off)
 ```
 
 ## Standard steps (QC, trimming, alignment)
@@ -526,6 +527,10 @@ Per `sample_group`: the replicate count and the mean pairwise Pearson and Spearm
   - `pipeline_dag_<timestamp>.html`: Directed acyclic graph of the pipeline.
   - `params_<timestamp>.json`: Snapshot of all parameters used for the run.
   - `nf_core_rnastructurome_software_mqc_versions.yml`: Software versions for all tools used.
+  - `qc_gate/qc_gate_report.tsv`: Every QC gate check (check, sample or group, PASS/WARN/FAIL, details), also shown as a table in the MultiQC report. See [QC gate](usage.md#qc-gate).
+  - `qc_gate/qc_gate_failed.tsv`: The check that stopped the run, with `--qc_gate stop`.
+  - `qc_gate/coverage/`: `samtools coverage` tables behind the mean read depth check.
+  - `qc_gate/dms_signal/`: Per-base shares of each DMS sample's mutations behind the DMS signal check.
 
 </details>
 
