@@ -31,16 +31,19 @@ def _species_listing(*species: str) -> str:
 # ---------------------------------------------------------------------------
 
 def test_release_path_current():
-    assert eg.release_path_for_value("current") == "current_fasta"
+    assert eg.release_path_for_value("current", "https://ftp.ensembl.org/pub") == "current_fasta"
 
 def test_release_path_latest():
-    assert eg.release_path_for_value("latest") == "current_fasta"
+    assert eg.release_path_for_value("latest", "https://ftp.ensembl.org/pub") == "current_fasta"
 
 def test_release_path_numbered():
-    assert eg.release_path_for_value("112") == "release-112/fasta"
+    assert eg.release_path_for_value("112", "https://ftp.ensembl.org/pub") == "release-112/fasta"
 
 def test_release_path_prefixed():
-    assert eg.release_path_for_value("release-112") == "release-112/fasta"
+    assert eg.release_path_for_value("release-112", "https://ftp.ensembl.org/pub") == "release-112/fasta"
+
+def test_release_path_current_ensemblgenomes():
+    assert eg.release_path_for_value("current", "https://ftp.ensemblgenomes.ebi.ac.uk/pub/plants") == "current/fasta"
 
 
 # ---------------------------------------------------------------------------
