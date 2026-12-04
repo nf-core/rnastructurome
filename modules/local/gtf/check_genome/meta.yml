@@ -1,0 +1,45 @@
+name: gtf_check_genome
+description: Checks that a GTF fits a genome FASTA (every GTF contig present, no feature past its contig end) and fails otherwise.
+keywords:
+  - gtf
+  - genome
+  - validation
+tools:
+  - python:
+      description: Python standard library only.
+      homepage: https://www.python.org
+input:
+  - - meta:
+        type: map
+        description: Reference metadata, e.g. `[ id:'homo_sapiens' ]`
+    - gtf:
+        type: file
+        description: GTF annotation (plain or gzipped)
+        pattern: "*.{gtf,gtf.gz}"
+    - fasta:
+        type: file
+        description: Genome FASTA (plain or gzipped)
+        pattern: "*.{fa,fasta,fa.gz,fasta.gz}"
+output:
+  report:
+    - - meta:
+          type: map
+          description: Reference metadata
+      - "*.gtf_genome_check.tsv":
+          type: file
+          description: One line per reference with the verdict and counts
+          pattern: "*.gtf_genome_check.tsv"
+  versions_python:
+    - - ${task.process}:
+          type: string
+          description: The process the versions were collected from
+      - python:
+          type: string
+          description: The tool name
+      - "python3 --version":
+          type: string
+          description: The tool version
+authors:
+  - "@vicbeg"
+maintainers:
+  - "@vicbeg"
