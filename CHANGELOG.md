@@ -3,6 +3,68 @@
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## v2.0.0dev - [unreleased]
+
+### `Added`
+
+- R2DT diagrams now come with R2DT's RNA 2D JSON layout (`fold/<group>/structures/r2dt/<transcript>.json`), for tools such as RNAcanvas and RNAvigate that draw their own data on the layout.
+
+### `Changed`
+
+- The default `rf-fold` slope/intercept for DMS changes from `4.6`/`-2` to `3.0`/`-0.6`, and the NAI intercept from `-0.8` to `-0.6`. Both were chosen with `rf-jackknife` over public DMS and NAI datasets, scored against comparative (CRW) rRNA and Rfam structures. Refolding whole transcripts, the new DMS default agreed better with the reference structures in 9 of 11 DMS datasets (mean mFMI +0.050), with no dataset worse by more than 0.016; the NAI change gained less (+0.010) and no dataset lost more than 0.016. Results change for DMS and NAI samples; set `--rffold_slope 4.6 --rffold_intercept -2` (DMS) or `--rffold_intercept -0.8` (NAI) to reproduce earlier releases.
+- `rf-count` now counts only transcripts with at least as many reads as the lower of `--rfnorm_nan` and `--rfnorm_normfactor_min_coverage` (1000 for MaP and 50 for RT-stop by default), as transcripts with fewer could not get a value in `rf-norm` or `rf-normfactor`; before, every transcript with a read was counted, which on a whole transcriptome took days. Its per-transcript BAM splits now run in parallel (`-p ${task.cpus}`).
+
+### `Fixed`
+
+- A gzipped local `--gtf` now goes through `GTF_SANITIZE`, which writes it out as plain text, for every organism. Before, only yeast did, so on the genome route gffread wrote an empty transcript FASTA and STAR rejected the GTF.
+- RT-stop runs with `--bowtie_all false` no longer fail at alignment: `--strata` is now passed to bowtie only with `-a`, `-m` or `-k` above 1, since bowtie 1 exits on it otherwise.
+- A `sample_group`/`replicate` group with more than one treated sample now stops with an error, as groups with more than one control already did. `rf-norm` takes one treated RC file, so every treated sample after the first was silently left out of the reactivities; give runs of the same sample the same `sample` name so they are concatenated.
+- `AVERAGE_WIG` now averages replicate WIGs one chromosome at a time instead of loading every replicate genome-wide, which ran out of memory at 96 GB on six human replicates. The output is unchanged.
+- `RNAFRAMEWORK_RFCORRELATE` now builds its per-replicate folders with one batched `ln` instead of a `perl` and an `ln` call per transcript XML, which on a whole human transcriptome took over three hours before `rf-correlate` started.
+- `RNAFRAMEWORK_RFFOLD` builds its `experiment*/` and expected-transcript folders the same way, as it had the same per-XML loop.
+- MaP reads on the default genome route are no longer also counted on overlapping antisense transcripts. STAR's `TranscriptomeSAM` output places each read on every overlapping transcript, on either strand, and `rf-count -m` keeps reverse-strand alignments, so the antisense transcript got the read's mutations complemented (A and C read as T and G). `RSeQC infer_experiment` now runs on the default route too, and stranded MaP samples keep only sense-oriented alignments before `rf-count`. Unstranded MaP samples get a warning. RT-stop samples were not affected, as `rf-count` drops reverse-strand alignments in RT-stop mode.
+- `--rfcount_strandedness first|second|unstranded` now overrides the strandedness RSeQC infers, with a warning where they differ; before, it only applied where inference could not run. The new default, `auto`, keeps the inferred value. Inference can call a stranded library unstranded on ncRNA-only references, where reads from unannotated mRNAs overlap only antisense ncRNA records.
+- RSeQC strandedness is now called from the reads it can assign to a strand (stranded at 80% agreement, as in nf-core/rnaseq), provided at least half the sampled reads were assigned; with fewer, the assigned minority can point the wrong way, as on chrM-rich libraries against an ncRNA-only reference. Before, a sample needed more than 70% of all reads in one orientation, so reads RSeQC could not assign (those overlapping annotation on both strands) pushed stranded libraries to unstranded: a DMS-MaPseq library with 68% forward, 13% reverse and 19% undetermined reads was called unstranded and kept its antisense alignments.
+- MaP reads on the default genome route are no longer given false mutations at their ends. STAR's `TranscriptomeSAM` output defaulted to RSEM-compatible alignments, which extend soft-clipped ends back into the alignment, so `rf-count` scored untrimmed adapter and non-templated bases as mismatches, and which drop every read with an indel. `STAR_ALIGN_MAP` now passes `--quantTranscriptomeSAMoutput BanSingleEnd`, keeping soft clips and indels. On a mitochondrial DMS-MaPseq library with 80% of reads clipped (63 bases on average), 71% of untreated alignments carried a mutation.
+- Samples with a denatured control now get cross-experiment normalisation factors. `rf-normfactor` (RNA Framework 2.9.8) divides by the denatured mutation rate without the check `rf-norm` has for a rate of 0, so its threads died and no factors were written, leaving `rf-norm` to normalise each sample on its own. The same happened for RT-stop transcripts without stops. `RNAFRAMEWORK_RFNORMFACTOR` now runs a copy of `rf-normfactor` with `rf-norm`'s checks added (`bin/rfnormfactor_patch.pl`), which also pairs each base with its own denatured rate; before, the untreated-rate filter shifted later bases onto the wrong denatured rates. Reported upstream as [dincarnato/RNAFramework#100](https://github.com/dincarnato/RNAFramework/issues/100). If the copy cannot be made, as with a different RNA Framework version, the original runs with a warning. Factors written after a thread crashed are no longer used, as the crashed thread's transcripts were left out of them.
+- RDAT files now give the samplesheet `chemical` as the modifier; before, every RDAT said `DMS`.
+- `rf-norm`, `rf-wiggle`, toRDAT, `dotplot2bp`, `rf-eval` and `rf-jackknife` no longer use node-local scratch, whose unstaging `ls` failed with "Argument list too long" on references with many transcripts.
+- When the RC files of a normalisation group share no transcript (for example each sample probed a different segment), `rf-norm` now normalises each sample on its own instead of the run failing in `rf-normfactor`.
+- A sample whose profiles cover no `rf-eval` reference structure now gets an empty `rf-eval` table instead of failing the run.
+- `rf-jackknife` now weights every reference structure equally and tests the whole slope and intercept ranges. With several references in one call, RNA Framework 2.9.8 counted the first reference (in ID order) k times, the next k-1 times and so on, so the reported mean leaned towards whichever references sorted first; and because the pipeline passes `--slope-step` and `--intercept-step`, which `rf-jackknife` added in floating point, the default grid stopped at slope 4.8 and intercept -0.2. `RNAFRAMEWORK_RFJACKKNIFE` now runs a fixed copy (`bin/rfjackknife_patch.pl`), or the original with a warning if the fix no longer applies. Reported upstream as [dincarnato/RNAFramework#101](https://github.com/dincarnato/RNAFramework/issues/101).
+
+### `Parameters`
+
+Boolean options that were on by default are renamed so that every boolean defaults to `false`; the behaviour of a run with default settings does not change. Runs that set one of the old names must use the new name, inverted.
+
+| Old parameter                    | New parameter                            |
+| -------------------------------- | ---------------------------------------- |
+| `--four_base_dms`                | `--skip_four_base_dms`                   |
+| `--correlate_replicates`         | `--skip_correlate_replicates`            |
+| `--r2dt`                         | `--skip_r2dt`                            |
+| `--structextract_plot`           | `--skip_structextract_plot`              |
+| `--rffold_use_alifold`           | `--skip_rffold_alifold`                  |
+| `--rffold_dotplot`               | `--skip_rffold_dotplot`                  |
+| `--rffold_shannon_entropy`       | `--skip_rffold_shannon_entropy`          |
+| `--rfjackknife_pool_all`         | `--skip_rfjackknife_pool_all`            |
+| `--rfwiggle_report_zeroes`       | `--rfwiggle_skip_zeroes`                 |
+| `--rfjackknife_mfmi`             | `--rfjackknife_standard_fmi`             |
+| `--rfjackknife_relaxed`          | `--rfjackknife_strict_fmi`               |
+| `--rfjackknife_keep_lonelypairs` | `--rfjackknife_drop_lonelypairs`         |
+| `--rfeval_ignore_terminal`       | `--rfeval_include_terminal`              |
+| `--rfeval_keep_pseudoknots`      | `--rfeval_drop_pseudoknots`              |
+| `--rfeval_keep_lonelypairs`      | `--rfeval_drop_lonelypairs`              |
+| `--skip_markdup`                 | removed; use `--markdup`                 |
+| `--fuzzy_untreated_pairing`      | removed; use `--exact_untreated_pairing` |
+
+### `Dependencies`
+
+### `Deprecated`
+
+### `Removed`
+
+- `--skip_markdup` and `--fuzzy_untreated_pairing`, deprecated in v1.1.0, are removed; use `--markdup` and `--exact_untreated_pairing`.
+
 ## v1.1.0 - Copper Hairpin - [22 October 2026]
 
 Contributors: @Vicbeg. Reviewers: @vagkaratzas, @piplus2, @nschan, @d4straub.

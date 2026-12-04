@@ -87,13 +87,6 @@ workflow PIPELINE_INITIALISATION {
         nextflow_cli_args
     )
 
-    if (params.skip_markdup != null) {
-        log.warn "--skip_markdup is deprecated and will be removed in a future release; use --markdup instead."
-    }
-    if (params.fuzzy_untreated_pairing != null) {
-        log.warn "--fuzzy_untreated_pairing is deprecated and will be removed in a future release; use --exact_untreated_pairing instead."
-    }
-
     if (params.cutadapt_discard_untrimmed && params.cutadapt_quality_only) {
         error("--cutadapt_discard_untrimmed needs adapter trimming, so it cannot be combined with --cutadapt_quality_only (every read would be discarded).")
     }
@@ -279,16 +272,16 @@ def pipelineToolReferences(transcriptome) {
         [ when: true,
           cite: 'RNAFramework (Incarnato et al. 2018)',
           ref : '<li>Incarnato D, et al. (2018). RNA Framework: an all-in-one toolkit for the analysis of RNA structures and post-transcriptional modifications. Nucleic Acids Research, 46(W1), W121–W127. doi: 10.1093/nar/gky486</li>' ],
-        [ when: params.four_base_dms as Boolean,
+        [ when: !(params.skip_four_base_dms as Boolean),
           cite: 'four-base DMS analysis (Mitchell et al. 2023)',
           ref : '<li>Mitchell D, et al. (2023). Mutation signature filtering enables high-fidelity RNA structure probing at all four nucleobases with DMS. Nucleic Acids Research, 51(16), 8744–8757. doi: 10.1093/nar/gkad522</li>' ],
         [ when: !params.stop_after_jackknife,
           cite: 'ViennaRNA (Lorenz et al. 2011)',
           ref : '<li>Lorenz R, et al. (2011). ViennaRNA Package 2.0. Algorithms for Molecular Biology, 6, 26. doi: 10.1186/1748-7188-6-26</li>' ],
-        [ when: !params.stop_after_jackknife && params.rffold_use_alifold,
+        [ when: !params.stop_after_jackknife && !params.skip_rffold_alifold,
           cite: 'RNAalifold (Bernhart et al. 2008)',
           ref : '<li>Bernhart SH, et al. (2008). RNAalifold: improved consensus structure prediction for RNA alignments. BMC Bioinformatics, 9, 474. doi: 10.1186/1471-2105-9-474</li>' ],
-        [ when: !params.stop_after_jackknife && params.r2dt,
+        [ when: !params.stop_after_jackknife && !params.skip_r2dt,
           cite: 'R2DT (Sweeney et al. 2021)',
           ref : '<li>Sweeney BA, et al. (2021). R2DT is a framework for predicting and visualising RNA secondary structure using templates. Nature Communications, 12(1), 3494. doi: 10.1038/s41467-021-23555-5</li>' ],
         [ when: !params.stop_after_jackknife,
@@ -538,9 +531,36 @@ def parseInferExperiment(txtFile) {
     // (read1=sense); "first-strand" uses read2's orientation (read2=sense, e.g. dUTP/TruSeq-directional).
     // RSeQC's "forward" fraction ("1++,1--,2+-,2-+") is read1=sense, so it maps to 'second' here; its
     // "reverse" fraction ("1+-,1-+,2++,2--", the common dUTP pattern) is read2=sense, mapping to 'first'.
-    if (forward > 0.7) return 'second'
-    if (reverse > 0.7) return 'first'
+    return strandednessFromFractions(forward, reverse)
+}
+
+// Stranded when >= 80% of strand-assigned reads agree (as nf-core/rnaseq) and >= half the sampled reads were assigned.
+def strandednessFromFractions(forward, reverse) {
+    def assigned = (forward as double) + (reverse as double)
+    if (assigned < 0.5) return 'unstranded'
+    if (forward / assigned >= 0.8) return 'second'
+    if (reverse / assigned >= 0.8) return 'first'
     return 'unstranded'
+}
+
+// samtools view -e expression keeping only alignments in the library's sense orientation; null when unstranded.
+def strandFilterExpression(strandedness) {
+    if (strandedness == 'second') return '(flag.read2 && flag.reverse) || (!flag.read2 && !flag.reverse)'
+    if (strandedness == 'first') return '(flag.read2 && !flag.reverse) || (!flag.read2 && flag.reverse)'
+    return null
+}
+
+// Strandedness a sample is counted with: an explicit --rfcount_strandedness overrides RSeQC; 'auto' takes RSeQC's call, else unstranded.
+def resolveStrandedness(inferred, requested) {
+    if (requested in ['first', 'second', 'unstranded']) return requested
+    return inferred ?: 'unstranded'
+}
+
+// meta with the strandedness the sample is counted with, warning where --rfcount_strandedness overrides RSeQC's call.
+def withStrandedness(meta, inferred) {
+    def used = resolveStrandedness(inferred, params.rfcount_strandedness)
+    if (inferred && used != inferred) log.warn("${meta.id}: RSeQC infers ${inferred}; using --rfcount_strandedness ${used}")
+    return meta + [strandedness: used]
 }
 
 def filterSummaryParams(summaryParams, transcriptome) {
@@ -841,14 +861,12 @@ def renderRfNormSummary(sampleMetadata) {
     ]
 }
 
-// The deprecated --skip_markdup still applies, inverted, when it is set.
 def markdupEnabled() {
-    return params.skip_markdup != null ? !(params.skip_markdup as Boolean) : (params.markdup as Boolean)
+    return params.markdup as Boolean
 }
 
-// The deprecated --fuzzy_untreated_pairing still applies, inverted, when it is set.
 def exactUntreatedPairing() {
-    return params.fuzzy_untreated_pairing != null ? !(params.fuzzy_untreated_pairing as Boolean) : (params.exact_untreated_pairing as Boolean)
+    return params.exact_untreated_pairing as Boolean
 }
 
 // Leading `_` tokens two sample_groups share: HFF_infected_HCMV_05hpi vs HFF_infected_HCMV_72hpi → 3.
@@ -897,7 +915,7 @@ def resolveRfNormScoreMethod(principle, hasUntreated) {
 
 // Four-base DMS reads N1-G out as G->C/G->T, which needs alkaline DMS-MaP (Mitchell et al., 2023).
 def isFourBaseDms(meta) {
-    (params.four_base_dms as Boolean) &&
+    !(params.skip_four_base_dms as Boolean) &&
         (meta.principle ?: '').toLowerCase() == 'map' &&
         (meta.method ?: '').toLowerCase() == 'dms' &&
         meta.pH && (meta.pH as Double) >= 8.0
@@ -909,10 +927,10 @@ def checkFourBaseDmsOptions(metas) {
         return
     }
     if (params.rfnorm_score_method != null && (params.rfnorm_score_method as Integer) in [1, 2]) {
-        error("--rfnorm_score_method ${params.rfnorm_score_method} cannot be used with four-base DMS, which requires Siegfried (3) or Zubradt (4) scoring. Set --four_base_dms false to use it.")
+        error("--rfnorm_score_method ${params.rfnorm_score_method} cannot be used with four-base DMS, which requires Siegfried (3) or Zubradt (4) scoring. Set --skip_four_base_dms to use it.")
     }
     if (params.rfnorm_norm_method != null && (params.rfnorm_norm_method as Integer) != 4) {
-        log.warn "--rfnorm_norm_method ${params.rfnorm_norm_method} is ignored for four-base DMS samples, which require Mitchell normalisation (4). Set --four_base_dms false to use another method."
+        log.warn "--rfnorm_norm_method ${params.rfnorm_norm_method} is ignored for four-base DMS samples, which require Mitchell normalisation (4). Set --skip_four_base_dms to use another method."
     }
 }
 

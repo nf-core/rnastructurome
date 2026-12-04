@@ -147,12 +147,8 @@
                 },
                 "exact_untreated_pairing": {
                     "type": "boolean",
-                    "description": "Require an exact `sample_group`+`replicate` match when pairing treated samples with untreated/denatured controls. By default, a treated group with no exact match falls back to the control whose `sample_group` shares the longest leading substring with it (see the usage docs). With this set, unmatched treated groups proceed without an untreated control (scoring method 2 or 4)."
-                },
-                "fuzzy_untreated_pairing": {
-                    "type": "boolean",
-                    "description": "Deprecated: use `--exact_untreated_pairing` (inverted).",
-                    "hidden": true
+                    "description": "Require an exact `sample_group`+`replicate` match when pairing treated samples with untreated/denatured controls. By default, a treated group with no exact match falls back to the control whose `sample_group` shares the longest leading substring with it (see the usage docs). With this set, unmatched treated groups proceed without an untreated control (scoring method 2 or 4).",
+                    "default": false
                 }
             }
         },
@@ -320,7 +316,8 @@
                 },
                 "bowtie2_softclip": {
                     "type": "boolean",
-                    "description": "Enable Bowtie2 local alignment mode (`--local`)."
+                    "description": "Enable Bowtie2 local alignment mode (`--local`).",
+                    "default": false
                 },
                 "bowtie2_ma": {
                     "default": 2,
@@ -334,12 +331,8 @@
                 },
                 "markdup": {
                     "type": "boolean",
-                    "description": "Run SAMtools markdup deduplication on non-UMI libraries. Off by default: position-based duplicate removal is not valid for chemical-probing libraries without UMIs, where reads sharing a 5' start are independent RT events rather than PCR duplicates. UMI libraries are always deduplicated via UMI-tools."
-                },
-                "skip_markdup": {
-                    "type": "boolean",
-                    "description": "Deprecated: use `--markdup` (inverted).",
-                    "hidden": true
+                    "description": "Run SAMtools markdup deduplication on non-UMI libraries. Off by default: position-based duplicate removal is not valid for chemical-probing libraries without UMIs, where reads sharing a 5' start are independent RT events rather than PCR duplicates. UMI libraries are always deduplicated via UMI-tools.",
+                    "default": false
                 },
                 "star_map_sjdb_overhang": {
                     "default": 200,
@@ -372,14 +365,14 @@
             "properties": {
                 "rfcount_img": {
                     "type": "boolean",
-                    "description": "Deprecated: rf-count plot generation (`-g`) is always enabled.",
+                    "description": "Generate per-transcript coverage plots with R in rf-count (`-g`). Off by default, as they are slow on large transcriptomes.",
                     "default": false
                 },
                 "rfcount_strandedness": {
                     "type": "string",
-                    "enum": ["unstranded", "first", "second"],
-                    "description": "Library strandedness fallback for rf-count-genome when RSeQC inference is unavailable (e.g. viral/bacterial references without a usable BED annotation).",
-                    "default": "unstranded"
+                    "enum": ["auto", "unstranded", "first", "second"],
+                    "description": "Library strandedness on the genome route (rf-count-genome, and the MaP sense-strand filter on the default route). 'auto' uses RSeQC infer_experiment per sample, or unstranded where it cannot run; 'first' (read 2 sense), 'second' (read 1 sense) or 'unstranded' override the inferred value for every sample.",
+                    "default": "auto"
                 },
                 "rfcount_genome_map_quality": {
                     "default": 0,
@@ -456,8 +449,8 @@
                 "rfcount_map_max_coverage": {
                     "type": "integer",
                     "minimum": 1000,
-                    "description": "In mutation mode (`-m`), downsample each transcript above this coverage in rf-count (`--max-coverage`). Unset means off. Ignored with `--count_genome true`.",
-                    "help_text": "rf-count counts one transcript at a time, so a transcript at extreme depth (mitochondrial transcripts, or a viral genome at ~10^6x) can take days. Only transcripts above the cap are downsampled. 20000 is recommended. When set, rf-count also skips reads that start within one read length of each transcript's 3' end."
+                    "description": "In mutation mode (`-m`), downsample reads in rf-count (`--max-coverage`) towards this mean coverage. Unset means off; leave it unset for small RNAs. Ignored with `--count_genome true`.",
+                    "help_text": "rf-count counts one transcript at a time, so a transcript at extreme depth (mitochondrial transcripts, or a viral genome at ~10^6x) can take days. 20000 is recommended for long transcripts. Once set, it applies to every transcript: rf-count skips reads that start within one median read length of each transcript's 3' end and keeps at most a fixed number of reads per start position. On transcripts close to the read length, such as tRNAs and other small RNAs, this discards most reads and can leave the 3' part without coverage, so leave it unset for small-RNA libraries."
                 },
                 "rfcount_paired_only": {
                     "type": "boolean",
@@ -526,11 +519,10 @@
                     "description": "Normalize each reactive base independently (`--norm-independent`).",
                     "default": false
                 },
-                "four_base_dms": {
+                "skip_four_base_dms": {
                     "type": "boolean",
-                    "description": "Four-base DMS analysis (Mitchell et al., 2023) for DMS-MaP samples at pH >= 8: rf-count keeps only G->C/G->T mutations on G and drops indels (`-om H2N,G2Y -ncl`), and rf-norm normalises each base separately over the whole transcript (`-4d`).",
-                    "help_text": "Applies only to samples with `method` DMS, `principle` MaP and `pH` 8 or above. On by default, so these samples get different reactivities than in previous releases; set to `false` for the previous analysis.",
-                    "default": true
+                    "description": "Skip four-base DMS analysis (Mitchell et al., 2023) for DMS-MaP samples at pH >= 8. By default rf-count keeps only G->C/G->T mutations on G (`-om H2N,G2Y -ncl`) and rf-norm normalises each base separately (`-4d`).",
+                    "default": false
                 },
                 "rfnorm_use_normfactor": {
                     "type": "boolean",
@@ -589,12 +581,12 @@
                 },
                 "rfnorm_img": {
                     "type": "boolean",
-                    "description": "Deprecated: rf-norm plot generation (`--img`) is always enabled.",
+                    "description": "Generate per-transcript reactivity plots with R in rf-norm (`--img`). Off by default, as they are slow on large transcriptomes.",
                     "default": false
                 },
                 "rffold_img": {
                     "type": "boolean",
-                    "description": "Generate ViennaRNA RNAplot structure diagrams via rf-fold (`-g`). Disabled by default; slow on large transcriptomes. Use `--r2dt` for template-based diagrams instead.",
+                    "description": "Generate ViennaRNA RNAplot structure diagrams via rf-fold (`-g`). Disabled by default; slow on large transcriptomes. R2DT template-based diagrams are drawn unless `--skip_r2dt` is set.",
                     "default": false
                 },
                 "jackknife_reference": {
@@ -627,42 +619,45 @@
                     "exclusiveMinimum": 0,
                     "description": "Step size for intercept grid search in rf-jackknife (`-is`)."
                 },
-                "rfjackknife_mfmi": {
+                "rfjackknife_standard_fmi": {
                     "type": "boolean",
-                    "description": "Use modified FMI (Lan et al. 2022) instead of standard FMI in rf-jackknife (`-m`).",
-                    "default": true
+                    "description": "Use the standard FMI in rf-jackknife instead of the modified FMI (Lan et al. 2022; `-m`), which is used by default.",
+                    "default": false
                 },
-                "rfjackknife_relaxed": {
+                "rfjackknife_strict_fmi": {
                     "type": "boolean",
-                    "description": "Use relaxed FMI criteria (Deigan et al. 2009) in rf-jackknife (`-x`).",
-                    "default": true
+                    "description": "Use strict FMI criteria in rf-jackknife instead of the relaxed criteria (Deigan et al. 2009; `-x`), which are used by default.",
+                    "default": false
                 },
-                "rfjackknife_keep_lonelypairs": {
-                    "default": true,
+                "rfjackknife_drop_lonelypairs": {
                     "type": "boolean",
-                    "description": "Retain lonely base-pairs (1 bp helices) in the reference structure before comparison (`-kl`)."
+                    "description": "Drop lonely base-pairs (1 bp helices) from the reference structure before comparison in rf-jackknife. By default they are kept (`-kl`).",
+                    "default": false
                 },
                 "rfjackknife_keep_pseudoknots": {
                     "type": "boolean",
-                    "description": "Retain pseudoknotted base-pairs in the reference structure during FMI comparison (`-kp`). Disabled by default because rf-fold cannot predict pseudoknots, so including them systematically lowers FMI."
+                    "description": "Retain pseudoknotted base-pairs in the reference structure during FMI comparison (`-kp`). Disabled by default because rf-fold cannot predict pseudoknots, so including them systematically lowers FMI.",
+                    "default": false
                 },
                 "rfjackknife_only_common": {
                     "type": "boolean",
-                    "description": "Only use transcripts present across all replicates in rf-jackknife (`-oc`)."
+                    "description": "Only use transcripts present across all replicates in rf-jackknife (`-oc`).",
+                    "default": false
                 },
                 "rfjackknife_img": {
                     "type": "boolean",
-                    "description": "Generate R heatmap of grid-search results in rf-jackknife (`-g`)."
+                    "description": "Generate R heatmap of grid-search results in rf-jackknife (`-g`).",
+                    "default": false
                 },
                 "rfjackknife_rf_fold_params": {
                     "default": "-md 600",
                     "type": "string",
                     "description": "Additional rf-fold parameters passed inside rf-jackknife (`-rp`), e.g. `-md 500`."
                 },
-                "rfjackknife_pool_all": {
-                    "default": true,
+                "skip_rfjackknife_pool_all": {
                     "type": "boolean",
-                    "description": "Pool XMLs from all sample groups into a single rf-jackknife run (output: `jackknife/all_groups/`) instead of running one jackknife per group. Default: true."
+                    "description": "Run one rf-jackknife per sample group (output: `jackknife/<group>_jackknife/`) instead of pooling the XMLs of all sample groups into a single run (`jackknife/all_groups_jackknife/`). Only the pooled run sets the rf-fold slope and intercept.",
+                    "default": false
                 },
                 "stop_after_jackknife": {
                     "type": "boolean",
@@ -701,25 +696,25 @@
                     "description": "Cutoff for classifying a base as highly-reactive in rf-eval unpaired-coefficient calculation (`-c`).",
                     "default": 0.7
                 },
-                "rfeval_ignore_terminal": {
+                "rfeval_include_terminal": {
                     "type": "boolean",
-                    "description": "Exclude terminal base-pairs from rf-eval calculations (`-it`).",
-                    "default": true
+                    "description": "Include terminal base-pairs in rf-eval calculations. By default they are excluded (`-it`).",
+                    "default": false
                 },
                 "rfeval_terminal_as_unpaired": {
                     "type": "boolean",
                     "description": "Treat terminal base-pairs as unpaired in rf-eval (`-tu`).",
                     "default": false
                 },
-                "rfeval_keep_pseudoknots": {
+                "rfeval_drop_pseudoknots": {
                     "type": "boolean",
-                    "description": "Retain pseudoknotted base-pairs in rf-eval (`-kp`).",
-                    "default": true
+                    "description": "Drop pseudoknotted base-pairs in rf-eval. By default they are kept (`-kp`).",
+                    "default": false
                 },
-                "rfeval_keep_lonelypairs": {
+                "rfeval_drop_lonelypairs": {
                     "type": "boolean",
-                    "description": "Retain lonely/isolated base-pairs in rf-eval (`-kl`).",
-                    "default": true
+                    "description": "Drop lonely base-pairs in rf-eval. By default they are kept (`-kl`).",
+                    "default": false
                 },
                 "rfeval_img": {
                     "type": "boolean",
@@ -823,15 +818,15 @@
                     "description": "rf-structextract preserves dinucleotide frequencies when shuffling for energy evaluation (`-ds`).",
                     "default": false
                 },
-                "structextract_plot": {
+                "skip_structextract_plot": {
                     "type": "boolean",
-                    "description": "Render an SVG diagram per extracted rf-structextract motif via ViennaRNA RNAplot.",
-                    "default": true
+                    "description": "Skip the SVG diagram drawn with ViennaRNA RNAplot for each extracted rf-structextract motif.",
+                    "default": false
                 },
-                "correlate_replicates": {
+                "skip_correlate_replicates": {
                     "type": "boolean",
-                    "description": "Run rf-correlate to compute pairwise reactivity-profile correlations between replicates of each sample group (a replicate-reproducibility QC surfaced in MultiQC). Only runs for sample groups with more than one replicate; a no-op otherwise.",
-                    "default": true
+                    "description": "Skip rf-correlate, which by default computes pairwise reactivity-profile correlations between the replicates of each sample group (when it has more than one) and reports them in MultiQC.",
+                    "default": false
                 },
                 "rfcorrelate_cap_react": {
                     "type": "number",
@@ -897,10 +892,10 @@
                     "minimum": 1,
                     "description": "Only fold transcripts covered in at least this number of XML experiments (`-oc`)."
                 },
-                "rffold_use_alifold": {
+                "skip_rffold_alifold": {
                     "type": "boolean",
-                    "description": "Fold a group's replicates together with RNAalifold, constrained by all their reactivity profiles at once, instead of folding each with RNAfold and aggregating base pairs (`-ua`). Applies only to groups with more than one replicate.",
-                    "default": true
+                    "description": "Fold each replicate on its own instead of folding a group's replicates together with RNAalifold, constrained by all their reactivity profiles (`-ua`). Single-replicate groups always use RNAfold.",
+                    "default": false
                 },
                 "rffold_fold_constraint_file": {
                     "type": "string",
@@ -908,43 +903,43 @@
                     "exists": true,
                     "description": "Constraint file for allowed base-pairing positions (`-c`)."
                 },
-                "rffold_dotplot": {
+                "skip_rffold_dotplot": {
                     "type": "boolean",
-                    "description": "Generate dot plots from rf-fold (`-dp`).",
-                    "default": true
+                    "description": "Skip rf-fold's partition-function dot plots (`-dp`) and the base-pair probability outputs made from them.",
+                    "default": false
                 },
-                "rffold_shannon_entropy": {
+                "skip_rffold_shannon_entropy": {
                     "type": "boolean",
-                    "description": "Compute and report Shannon entropy in rf-fold (`-sh`).",
-                    "default": true
+                    "description": "Skip rf-fold's per-position Shannon entropy (`-sh`) and the Shannon entropy tracks.",
+                    "default": false
                 },
                 "rffold_slope": {
                     "type": "number",
-                    "description": "Slope for reactivity-to-folding-constraint conversion in rf-fold (`-sl`). Auto by `chemical`: DMS 4.6, NAI 2.2, 2A3 1, other/unset 1.8. Overridden by jackknife calibration when available."
+                    "description": "Slope for reactivity-to-folding-constraint conversion in rf-fold (`-sl`). Auto by `chemical`: DMS 3.0, NAI 2.2, 2A3 1, other/unset 1.8. Overridden by jackknife calibration when available."
                 },
                 "rffold_intercept": {
                     "type": "number",
-                    "description": "Intercept for reactivity-to-folding-constraint conversion in rf-fold (`-in`). Auto by `chemical`: DMS -2, NAI -0.8, 2A3 -0.4, other/unset -0.6. Overridden by jackknife calibration when available."
+                    "description": "Intercept for reactivity-to-folding-constraint conversion in rf-fold (`-in`). Auto by `chemical`: DMS -0.6, NAI -0.6, 2A3 -0.4, other/unset -0.6. Overridden by jackknife calibration when available."
                 },
                 "rffold_vienna_rnaplot": {
                     "type": "string",
                     "description": "Path to ViennaRNA `RNAplot` binary for the ViennaRNA and rf-structextract SVG structure plots.",
                     "default": "RNAplot"
                 },
-                "r2dt": {
+                "skip_r2dt": {
                     "type": "boolean",
-                    "description": "Generate template-based 2D RNA structure diagrams using R2DT, coloured by normalised SHAPE/chemical-probing reactivity.",
-                    "default": true
+                    "description": "Skip the template-based 2D structure diagrams drawn with R2DT and coloured by normalised reactivity; ViennaRNA RNAplot diagrams are still drawn.",
+                    "default": false
                 },
                 "r2dt_templatable_biotypes": {
                     "type": "string",
                     "description": "Comma-separated GTF biotypes sent to R2DT. R2DT only has templates for structured ncRNA classes; transcripts of other biotypes (mRNA, lncRNA, ...) are excluded so R2DT never force-fits them to the wrong template, and are drawn by ViennaRNA instead. Matched case-insensitively against transcript/gene biotype.",
                     "default": "rRNA,Mt_rRNA,tRNA,Mt_tRNA,snoRNA,scaRNA,snRNA,SRP_RNA,RNase_P_RNA,RNase_MRP_RNA,tmRNA"
                 },
-                "rfwiggle_report_zeroes": {
+                "rfwiggle_skip_zeroes": {
                     "type": "boolean",
-                    "description": "Report positions with zero reactivity in the WIG/BigWig output (`-z`). Enabled by default so genome browsers receive complete tracks without gaps.",
-                    "default": true
+                    "description": "Leave bases without coverage out of the WIG/BigWig tracks. By default they are reported as 0 (`-z`), so genome browsers draw a continuous track.",
+                    "default": false
                 },
                 "rfwiggle_keep_bases": {
                     "type": "string",

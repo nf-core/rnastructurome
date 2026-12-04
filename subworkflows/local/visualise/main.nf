@@ -32,7 +32,7 @@ workflow VISUALISE_STRUCTURES {
 
     // R2DT (container-only): additionally draw template-based diagrams for every
     // structure, published alongside the ViennaRNA renderings for comparison.
-    if (params.r2dt) {
+    if (!params.skip_r2dt) {
         def ch_r2dt_xml = ch_rfnorm_xml
             .map { meta, xml ->
                 def fold_group = meta.sample_group?.toString()

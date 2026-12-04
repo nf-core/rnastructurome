@@ -322,7 +322,7 @@ workflow RNASTRUCTUROME {
     }
 
     // rf-correlate — replicate-reproducibility QC (see CORRELATE_REPLICATES subworkflow).
-    if (params.correlate_replicates) {
+    if (!params.skip_correlate_replicates) {
         CORRELATE_REPLICATES(FOLD_STRUCTURES.out.fold_input)
         ch_multiqc_files = ch_multiqc_files.mix(CORRELATE_REPLICATES.out.multiqc)
     }
