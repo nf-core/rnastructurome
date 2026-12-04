@@ -3,6 +3,12 @@
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## v2.0.0dev - [unreleased]
+
+### `Added`
+
+- A QC gate (`--qc_gate off|warn|stop`, default `warn`) checks post-trim FastQC, mapped reads (or mean read depth on viral genomes and with `--qc_gate_on_depth`), the DMS A+C signal and replicate correlation, plus advisory checks on the rf-count mutation profile. Each check is reported as PASS, WARN or FAIL in `pipeline_info/qc_gate/qc_gate_report.tsv` and a MultiQC table; with `--qc_gate stop` the run ends at the first FAIL. Thresholds are set with the `--qc_*` parameters.
+
 ## v1.1.0 - Copper Hairpin - [22 October 2026]
 
 Contributors: @Vicbeg. Reviewers: @vagkaratzas, @piplus2, @nschan, @d4straub.
