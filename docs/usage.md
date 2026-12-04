@@ -119,7 +119,30 @@ The `organism` value (per-sample column or `--organism`) is used to resolve and 
 
 For organisms not in Ensembl, the pipeline falls back to NCBI using pre-configured RefSeq accessions. The following are already built-in: Influenza A, SARS-CoV-2, Dengue virus, Zika virus, HIV-1, Rotavirus A, and Escherichia coli (K-12 MG1655). For any other organism, the pipeline will attempt an NCBI auto-search.
 
-The pipeline always downloads the most recent available assembly - the current Ensembl release for eukaryotes, or the pinned RefSeq accession for NCBI organisms. To keep the reference version fixed across runs, run the pipeline once and then reuse the local files published under `reference/` by passing them with `--fasta` and `--gtf`.
+For the organisms most used in chemical probing, the genome and its annotation are pinned to one Ensembl genebuild (`conf/ensembl_genomes.config`), so every run with the same pipeline version downloads the same files. Pinned genomes come from the accession-keyed Ensembl FTP (`https://ftp.ebi.ac.uk/pub/ensemblorganisms`) and are checked against its `md5sum.txt`:
+
+| Organism                 | Assembly   | Pin (`<assembly accession>/<provider>/<genebuild>`) |
+| ------------------------ | ---------- | --------------------------------------------------- |
+| Homo sapiens             | GRCh38.p14 | `GCA_000001405.29/ensembl/2026_04`                  |
+| Mus musculus             | GRCm39     | `GCA_000001635.9/ensembl/2026_04`                   |
+| Danio rerio              | GRCz11     | `GCA_000002035.4/ensembl/2018_04`                   |
+| Saccharomyces cerevisiae | R64-1-1    | `GCA_000146045.2/community/2018_10`                 |
+| Arabidopsis thaliana     | TAIR10     | `GCA_000001735.1/community_araport11/2010_09`       |
+| Oryza sativa             | IRGSP-1.0  | `GCA_001433935.1/community_rapdb/2024_12`           |
+| Triticum turgidum        | Svevo.v1   | `GCA_900231445.1/community_cnr/2019_04`             |
+
+Other eukaryotes are downloaded from the Ensembl release given by `--ensembl_release` (default `current`, so the newest release at the time of the run). Setting `--ensembl_release` to a release number turns the pins off and downloads every organism from that release. Viruses and bacteria use the RefSeq accessions listed above, which include the sequence version. The transcriptome route (`--transcriptome`) is not pinned, as the pinned genebuilds have no ncRNA FASTA. To pin another organism, or a different genebuild, set `ensembl_genome_pins` in a custom config (`-c`), keyed by Ensembl species name. This replaces the whole table, so copy the entries you still want from `conf/ensembl_genomes.config`; each genebuild's directory is listed on the accession-keyed FTP and in its `species.json`.
+
+```groovy
+params {
+    ensembl_genome_pins = [
+        'homo_sapiens'     : 'GCA_000001405.29/ensembl/2026_04',
+        '<ensembl_species>': '<assembly accession>/<provider>/<YYYY_MM>'
+    ]
+}
+```
+
+Before building the STAR index, each GTF is checked against its genome: every GTF contig must be in the FASTA and no feature may run past a contig's end. A GTF from another assembly, or with other contig names (for example a `chr` prefix on one side only), stops the run with the reason in `reference/<reference>.gtf_genome_check.tsv`. For a publication, pass the files published under `reference/` with `--fasta` and `--gtf` to fix the reference completely.
 
 Resolution order for each file type:
 

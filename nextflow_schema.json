@@ -83,8 +83,23 @@
                 },
                 "ensembl_release": {
                     "type": "string",
-                    "description": "Ensembl release for transcript FASTA auto-resolution (`current`, `latest`, or release number like `114`).",
+                    "description": "Ensembl release for genome, annotation and transcript FASTA auto-resolution (`current`, `latest`, or a release number like `114`). With `current`, organisms listed in `ensembl_genome_pins` use their pinned genebuild instead.",
                     "default": "current"
+                },
+                "ensembl_organisms_base_url": {
+                    "type": "string",
+                    "description": "Base URL of the accession-keyed Ensembl FTP that pinned genomes are downloaded from.",
+                    "default": "https://ftp.ebi.ac.uk/pub/ensemblorganisms",
+                    "hidden": true
+                },
+                "ensembl_genome_pins": {
+                    "type": "object",
+                    "description": "Map from Ensembl species name to a pinned genebuild (`<assembly accession>/<provider>/<YYYY_MM>`) on the accession-keyed Ensembl FTP; defaults in `conf/ensembl_genomes.config`.",
+                    "hidden": true,
+                    "additionalProperties": {
+                        "type": "string",
+                        "pattern": "^GC[AF]_\\d{9}\\.\\d+/[A-Za-z0-9_]+/\\d{4}_\\d{2}$"
+                    }
                 },
                 "ensembl_species_map": {
                     "type": "object",
