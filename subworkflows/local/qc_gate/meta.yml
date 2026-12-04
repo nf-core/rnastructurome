@@ -1,0 +1,58 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/nf-core/modules/master/subworkflows/yaml-schema.json
+name: "QC_GATE"
+description: Check post-trim FastQC, mapped reads or read depth, the DMS signal, the rf-count mutation profile and replicate correlation, and report each check as PASS, WARN or FAIL; with --qc_gate stop the run ends at the first FAIL.
+keywords:
+  - qc
+  - fastqc
+  - correlation
+  - dms
+  - rnastructurome
+components:
+  - samtools/coverage
+  - qc/dms_signal
+input:
+  - ch_fastqc_post_zip:
+      type: channel
+      description: |
+        Post-trim FastQC zips. Structure: [ val(meta), path(zips) ]
+  - ch_flagstat:
+      type: channel
+      description: |
+        samtools flagstat after deduplication. Structure: [ val(meta), path(flagstat) ]
+  - ch_bam_bai:
+      type: channel
+      description: |
+        Alignments after deduplication. Structure: [ val(meta), path(bam), path(bai) ]
+  - ch_reference_fasta_map:
+      type: channel
+      description: |
+        Value channel mapping each reference key to [ meta, fasta ].
+  - ch_rfcount_summary:
+      type: channel
+      description: |
+        rf-count summary tables. Structure: [ val(meta), path(summary.tsv) ]
+  - ch_rfcount_rc:
+      type: channel
+      description: |
+        rf-count RC files. Structure: [ val(meta), path(rc) ]
+  - ch_correlation_pearson:
+      type: channel
+      description: |
+        rf-correlate Pearson matrices per sample group. Structure: [ val(meta), path(matrix.csv) ]
+  - ch_correlation_spearman:
+      type: channel
+      description: |
+        rf-correlate Spearman matrices per sample group. Structure: [ val(meta), path(matrix.csv) ]
+output:
+  - report:
+      type: channel
+      description: |
+        Every check with its status and details. Structure: path(qc_gate_report.tsv)
+  - multiqc:
+      type: channel
+      description: |
+        MultiQC table of the same checks. Structure: path(qc_gate_mqc.tsv)
+authors:
+  - "@vicbeg"
+maintainers:
+  - "@vicbeg"

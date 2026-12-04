@@ -242,6 +242,19 @@ Set `--correlate_img true` to additionally write the rf-correlate correlation he
 
 For the full list of available options see the [rf-correlate documentation](https://rnaframework-docs.readthedocs.io/en/latest/rf-correlate/).
 
+### QC gate
+
+The QC gate checks every run at several points and reports each check as PASS, WARN or FAIL, in `pipeline_info/qc_gate/qc_gate_report.tsv` and a MultiQC table. `--qc_gate` sets what happens on a FAIL: `warn` (the default) reports it and finishes the run, `stop` ends the run at the first FAIL and records it in `pipeline_info/qc_gate/qc_gate_failed.tsv`, and `off` skips the checks.
+
+These checks can FAIL:
+
+- **Post-trim FastQC** (read 1): Basic Statistics, Per base sequence quality, Per sequence quality scores, Per base N content or Adapter Content fails. A per-base quality failure that only positions reached by fewer than `--qc_fastqc_quality_min_reads_pct` (default `5`) % of reads carry, as in uploads of variable-length reads, only warns.
+- **Mapped reads**: under `--qc_min_mapped_pct` (default `60`) % after deduplication. Viral genomes (under 1 MB, at most 12 records) are checked on mean read depth instead (`--qc_min_mean_depth`, default `100`), as mapped % there mostly reflects host RNA in the library. Set `--qc_gate_on_depth` to check depth on every reference, for references that hold only part of the library, such as ncRNA-only transcriptomes.
+- **DMS signal** (DMS below pH 8 with an untreated control): A and C must carry more of the treated sample's mutations than G and U, after skipping sites the untreated control mutates in more than `--qc_max_untreated_site_rate` (default `0.1`) of reads, such as modified bases and SNPs.
+- **Replicate correlation**: the lowest pairwise rf-correlate correlation of a sample group, Pearson or Spearman, under `--qc_min_correlation` (default `0.5`).
+
+These checks only warn: the untreated sample's per-base mutation shares spreading over more than `--qc_max_untreated_base_spread` (default `15`) points, treated alignments not mutated more often than untreated ones, and treated alignments mutated less often than `--qc_min_treated_mutation_rate` (off by default). Their metrics are not corrected for base composition and saturate on long reads, so they are hints rather than evidence.
+
 ### rf-fold
 
 `rf-fold` predicts RNA secondary structures from normalised reactivity profiles using ViennaRNA. The pipeline groups XMLs by `sample_group`, merging replicates, and folds them together. Dot-bracket output is the default; enable CT format with `--rffold_ct`.
