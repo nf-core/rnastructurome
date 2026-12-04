@@ -19,6 +19,7 @@ components:
   - fasta/sort
   - gffread
   - gtf/sanitize
+  - gtf/check_genome
   - ncbi/fasta
   - ncbi/gtf
   - resolvereferencekey

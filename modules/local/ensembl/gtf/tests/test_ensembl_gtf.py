@@ -44,3 +44,17 @@ def test_find_species_searches_ensemblgenomes_collections():
         root, name, division = eg._find_species("https://ftp.ensembl.org/pub", "current", "debaryomyces_hansenii")
 
     assert (root, name, division) == (species_dir, gtf_file, "EnsemblGenomes/fungi")
+
+
+# Pinned annotation on the accession-keyed FTP: same genebuild as the pinned genome, kept gzipped, md5-checked
+_ORGS_FIXTURE = Path(__file__).resolve().parents[2] / "genome" / "tests" / "fixtures" / "ensemblorganisms"
+
+
+def test_download_pinned_gtf_keeps_gzip_and_records_url(tmp_path):
+    import gzip
+    from types import SimpleNamespace
+    args = SimpleNamespace(pin="GCA_000001405.29/ensembl/2026_04", organisms_base_url=f"file://{_ORGS_FIXTURE}",
+                           output=str(tmp_path / "a.gtf.gz"), source_urls=str(tmp_path / "u.txt"))
+    assert eg.download_pinned(args) == 0
+    assert gzip.open(tmp_path / "a.gtf.gz", "rt").read().startswith("1\tensembl\tgene")
+    assert (tmp_path / "u.txt").read_text().strip().endswith("/2026_04/geneset/genes.gtf.gz")
