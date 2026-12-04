@@ -506,6 +506,146 @@ def parseFlagstatMappedReads(flagstatFile) {
     (mappedLine.tokenize()[0]) as long
 }
 
+// A FASTA under 1 MB with at most 12 records is a viral genome, checked on read depth as mapped % there reflects host RNA in the library
+def isSmallReference(meta, refMap) {
+    def fasta = refMap[resolveReferenceKey(meta)][1]
+    fasta.size() < 1_000_000 && fasta.readLines().count { line -> line.startsWith('>') } <= 12
+}
+
+// Length-weighted mean depth over the whole reference from samtools coverage, plus the least-covered contig and its depth
+def parseCoverageMeanDepth(coverageFile) {
+    def rows = coverageFile.readLines().findAll { line -> line && !line.startsWith('#') }.collect { line -> line.split('\t') }
+    if (!rows) {
+        error("Could not parse any contig from samtools coverage file: ${coverageFile}")
+    }
+    def lengths = rows.collect { row -> ((row[2] as long) - (row[1] as long) + 1) as double }
+    def total = lengths.sum() as double
+    def overall = [ lengths, rows ].transpose().sum { pair -> pair[0] * (pair[1][6] as double) } / total
+    def lowest = rows.min { row -> row[6] as double }
+    [ Math.round(overall * 100) / 100.0d, lowest[0], lowest[6] as double ]
+}
+
+def parseFlagstatMappedPct(flagstatFile) {
+    def mappedLine = flagstatFile.readLines().find { line ->
+        line ==~ /^\d+\s+\+\s+\d+\s+mapped\s+\(.*/
+    }
+    if (!mappedLine) {
+        error("Could not parse mapped read percentage from flagstat file: ${flagstatFile}")
+    }
+    def pctMatch = (mappedLine =~ /\(([\d.]+)%/)
+    if (!pctMatch.find()) {
+        error("Could not parse mapped read percentage from flagstat file: ${flagstatFile}")
+    }
+    pctMatch.group(1) as double
+}
+
+// Per-base shares and pct_mutated from an rf-count summary TSV (8 columns for MaP, 6 for RT-stop, where pct_mutated is null)
+def parseRfcountSummaryRow(summaryFile) {
+    def summaryLines = summaryFile.readLines().findAll { line -> line?.trim() }
+    if (summaryLines.size() < 2) {
+        error("Could not parse rf-count summary TSV: ${summaryFile}")
+    }
+    def fields = summaryLines[1].split('\t')
+    def isMap = fields.size() >= 8
+    [
+        pct_a       : (isMap ? fields[4] : fields[2]) as double,
+        pct_c       : (isMap ? fields[5] : fields[3]) as double,
+        pct_g       : (isMap ? fields[6] : fields[4]) as double,
+        pct_u       : (isMap ? fields[7] : fields[5]) as double,
+        pct_mutated : (isMap && fields[3] != 'NA') ? (fields[3] as double) : null
+    ]
+}
+
+// Names of the allowlisted modules a FastQC zip's summary.txt marks FAIL (WARN and absent modules are ignored)
+def parseFastqcSummary(zipFile, List<String> allowlist, minQualityFailReadsPct = 0) {
+    def zip = new java.util.zip.ZipFile(zipFile.toString())
+    def entry = zip.entries().find { e -> e.name.endsWith('/summary.txt') }
+    if (!entry) {
+        zip.close()
+        return []
+    }
+    def fails = []
+    zip.getInputStream(entry).withReader { reader ->
+        reader.eachLine { line ->
+            def fields = line.split('\t')
+            if (fields.size() >= 2 && fields[0] == 'FAIL' && allowlist.contains(fields[1])) {
+                fails << fields[1]
+            }
+        }
+    }
+    // A per-base quality FAIL carried only by a sparse tail of long reads (pre-trimmed, variable-length uploads) is dropped
+    if (minQualityFailReadsPct > 0 && fails.contains('Per base sequence quality') && fastqcQualityFailReadsPct(zip) < minQualityFailReadsPct) {
+        fails.remove('Per base sequence quality')
+    }
+    zip.close()
+    fails
+}
+
+// % of reads long enough to reach the first position FastQC fails on per-base quality (median < 20 or lower quartile < 5)
+def fastqcQualityFailReadsPct(zip) {
+    def entry = zip.entries().find { e -> e.name.endsWith('/fastqc_data.txt') }
+    if (!entry) {
+        return 100.0d
+    }
+    def module = null
+    def firstFail = null
+    def lengthBins = []
+    zip.getInputStream(entry).withReader { reader ->
+        reader.eachLine { line ->
+            if (line.startsWith('>>')) {
+                module = line.substring(2).split('\t')[0]
+                return
+            }
+            if (line.startsWith('#')) {
+                return
+            }
+            def fields = line.split('\t')
+            def bounds = fields[0].tokenize('-')
+            if (module == 'Per base sequence quality' && firstFail == null && ((fields[3] as double) < 5 || (fields[2] as double) < 20)) {
+                firstFail = bounds[0] as int
+            }
+            if (module == 'Sequence Length Distribution') {
+                lengthBins << [ (bounds[-1] as int), (fields[1] as double) ]
+            }
+        }
+    }
+    def total = lengthBins.sum { bin -> bin[1] } ?: 0
+    if (firstFail == null || total == 0) {
+        return 100.0d
+    }
+    // A length bin counts if its upper bound reaches the failing position, which errs towards failing
+    100.0d * (lengthBins.findAll { bin -> bin[0] >= firstFail }.sum { bin -> bin[1] } ?: 0) / total
+}
+
+// Checks read 1 only, as read 2 of a pair fails several modules on otherwise clean data
+def fastqcGateFails(zips, List<String> allowlist, minQualityFailReadsPct = 0) {
+    def read1 = (zips instanceof List) ? zips.min { zip -> zip.name } : zips
+    parseFastqcSummary(read1, allowlist, minQualityFailReadsPct)
+}
+
+// --qc_gate mode (off, warn or stop); stub runs skip the checks, as their outputs are placeholders
+def qcGateMode() {
+    workflow.stubRun ? 'off' : (params.qc_gate ?: 'warn').toString().toLowerCase()
+}
+
+// One QC gate result row [check, subject, status, details]; QC_GATE stops the run on a FAIL under --qc_gate stop
+def qcCheck(String check, String subject, boolean pass, String details, boolean stops = true) {
+    def status = pass ? 'PASS' : (stops ? 'FAIL' : 'WARN')
+    if (!pass && !(stops && qcGateMode() == 'stop')) {
+        log.warn("[QC gate] ${check} ${stops ? 'failed' : 'warning'} for ${subject}: ${details}")
+    }
+    [ check, subject, status, details ]
+}
+
+// Reads a QC value, returning [value, null], or [null, reason] when the file cannot be parsed
+def qcRead(Closure parse) {
+    try {
+        [ parse.call(), null ]
+    } catch (Exception e) {
+        [ null, e.message ?: e.toString() ]
+    }
+}
+
 def parseRfcountCoveredTranscripts(summaryFile) {
     def summaryLines = summaryFile.readLines().findAll { line -> line?.trim() }
     if (summaryLines.size() < 2) {

@@ -7,6 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### `Added`
 
+- A QC gate (`--qc_gate off|warn|stop`, default `warn`) checks post-trim FastQC, mapped reads (or mean read depth on viral genomes and with `--qc_gate_on_depth`), the DMS A+C signal and replicate correlation, plus advisory checks on the rf-count mutation profile. Each check is reported as PASS, WARN or FAIL in `pipeline_info/qc_gate/qc_gate_report.tsv` and a MultiQC table; with `--qc_gate stop` the run ends at the first FAIL. Thresholds are set with the `--qc_*` parameters.
 - R2DT diagrams now come with R2DT's RNA 2D JSON layout (`fold/<group>/structures/r2dt/<transcript>.json`), for tools such as RNAcanvas and RNAvigate that draw their own data on the layout.
 
 ### `Changed`
