@@ -144,7 +144,7 @@ For the organisms most used in chemical probing and other common model organisms
 | Schizosaccharomyces pombe | ASM294v2          | `GCA_000002945.2/community/2015_11`                 |
 | Candida albicans          | ASM18296v3        | `GCA_000182965.3/community/2025_07`                 |
 | Neurospora crassa         | NC12              | `GCA_000182925.2/community/2014_01`                 |
-| Plasmodium falciparum     | ASM276v2          | `GCA_000002765.2/community/2017_10`                 |
+| Plasmodium falciparum     | GCA_000002765.3   | `GCA_000002765.3/community/2025_08`                 |
 | Dictyostelium discoideum  | dicty_2.7         | `GCA_000004695.1/genbank/2009_08`                   |
 | Zea mays                  | Zm-B73-NAM-5.0    | `GCA_902167145.1/community_cshl/2019_12`            |
 | Triticum aestivum         | IWGSC RefSeq v1.0 | `GCA_900519105.1/community_iwgsc/2018_04`           |
