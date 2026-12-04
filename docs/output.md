@@ -42,7 +42,7 @@ All paths are relative to the top-level output directory specified with `--outdi
 │       └── pairwise/*.tsv
 ├── fold/
 │   ├── <group>/
-│   │   ├── structures/r2dt/*.svg
+│   │   ├── structures/r2dt/*.svg, *.json
 │   │   ├── structures/r2dt.log
 │   │   ├── structures/viennarna/*.svg
 │   │   ├── rdat/*.rdat
@@ -274,6 +274,7 @@ The headline number is the pairwise correlation (here Pearson 0.765 between the 
 
 - `fold/<group>/`
   - `structures/r2dt/<transcript>.svg`: Template-based 2D structure diagram drawn by R2DT, when a matching template is available.
+  - `structures/r2dt/<transcript>.json`: R2DT's layout of the same diagram in RNA 2D JSON format (coordinates, sequence and base pairs, without reactivities), for tools such as RNAcanvas and RNAvigate.
   - `structures/viennarna/<transcript>.svg`: RNAplot 2D structure diagram drawn by ViennaRNA.
   - `structures/r2dt.log`: log of transcripts drawn/skipped by R2DT.
   - `rdat/<transcript>.rdat`: RDAT-format file (compatible with RMDB) which summarises results (sequence, dot-bracket notation, reactivities) and key parameters for how it was produced.
