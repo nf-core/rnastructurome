@@ -36,7 +36,7 @@ template:
   name: rnastructurome
   description: This pipeline analyses chemical-based high-throughput RNA structure probing data
   author: RNAcentral
-  version: 2.0.0dev
+  version: 1.3.0dev
   force: true
   outdir: .
   is_nfcore: true
