@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### `Fixed`
 
+- In paired-end UMI libraries, read 2's adapters are now given to Cutadapt with as many `N`s in front as the UMI is long. Read 2 runs through the insert into the reverse complement of read 1's 5′ UMI just before its adapter, so those UMI bases were left on the 3′ end of read 2 and counted as mismatches.
 - A gzipped local `--gtf` now goes through `GTF_SANITIZE`, which writes it out as plain text, for every organism. Before, only yeast did, so on the genome route gffread wrote an empty transcript FASTA and STAR rejected the GTF.
 - RT-stop runs with `--bowtie_all false` no longer fail at alignment: `--strata` is now passed to bowtie only with `-a`, `-m` or `-k` above 1, since bowtie 1 exits on it otherwise.
 - A `sample_group`/`replicate` group with more than one treated sample now stops with an error, as groups with more than one control already did. `rf-norm` takes one treated RC file, so every treated sample after the first was silently left out of the reactivities; give runs of the same sample the same `sample` name so they are concatenated.

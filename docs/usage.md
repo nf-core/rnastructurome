@@ -109,6 +109,7 @@ UMI-tagged samples are deduplicated with `umi_tools`, enabled via `umi_pattern` 
 
 - Patterns containing only `N/C/X` use `umi_tools --bc-pattern` mode directly.
 - Patterns that contain IUPAC (e.g. containing `D`) are converted to `--extract-method=regex` mode automatically. Each IUPAC character is expanded to a regex character class (`D` → `[AGT]`, `N` → `[ACGT]`, etc.) and the pattern is anchored to the read start as a named capture group. For example, `DNNN` becomes `^(?P<umi_1>[AGT][ACGT][ACGT][ACGT])`.
+- The UMI is read from the start of read 1. In paired-end libraries, read 2 runs through the insert into the reverse complement of the UMI just before its 3′ adapter, so the read 2 adapters are given to Cutadapt with as many leading `N` as the pattern has characters, and the UMI is trimmed with the adapter. A read 2 that never reaches the adapter loses that many bases from its 3′ end.
 
 On the genome (STAR) route, STAR's transcriptome-coordinate BAM is produced at alignment time, before dedup. When dedup removes reads (UMI samples, or `--markdup`), the pipeline reconciles the transcript BAM against the surviving read names so transcript-level counts match the deduplicated genome BAM. Samples that undergo no read removal (non-UMI without `--markdup`) skip this reconciliation entirely.
 
