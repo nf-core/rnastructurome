@@ -98,13 +98,6 @@
                 "meta": ["replicate"],
                 "description": "Replicate identifier used by rf-norm pairing. Only samples with the same sample_group and replicate are normalised together.",
                 "help_text": "Populate this column for all rf-norm inputs. rf-norm will error if replicate is missing. Use a stable value such as rep1, rep2, or 1. Matching is exact after Nextflow converts the value to text."
-            },
-            "group": {
-                "type": "string",
-                "pattern": "^\\S+$",
-                "meta": ["group"],
-                "description": "Deprecated legacy rf-norm grouping key. rf-norm now requires explicit sample_group and replicate columns instead.",
-                "help_text": "Retained only for input compatibility while upstream metadata generators are updated. It is not used by rf-norm."
             }
         },
         "required": ["sample", "fastq_1", "sample_group", "condition", "replicate"]

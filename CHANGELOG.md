@@ -64,6 +64,7 @@ Boolean options that were on by default are renamed so that every boolean defaul
 ### `Removed`
 
 - `--skip_markdup` and `--fuzzy_untreated_pairing`, deprecated in v1.1.0, are removed; use `--markdup` and `--exact_untreated_pairing`.
+- The samplesheet column `group` is removed from the input schema. It was deprecated and unused, as `rf-norm` groups samples by `sample_group` and `replicate`.
 
 ## v1.1.0 - Copper Hairpin - [22 October 2026]
 
