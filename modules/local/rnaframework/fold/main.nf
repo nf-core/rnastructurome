@@ -135,6 +135,13 @@ process RNAFRAMEWORK_RFFOLD {
     rmdir ${prefix}_fold/plots 2>/dev/null || true
 
     rffold_publish.sh ${prefix}_fold ${prefix}_fold_publish
+
+    # Published dot plots keep pairs at >=10% probability (-log10 p <= 1); mv replaces the hard link, so ${prefix}_fold keeps every pair
+    if [[ -d ${prefix}_fold_publish/dotplot ]]; then
+        find ${prefix}_fold_publish/dotplot -name '*.dp' -type f | while IFS= read -r dp; do
+            awk 'NR <= 2 || \$3 <= 1' "\${dp}" > "\${dp}.tmp" && mv "\${dp}.tmp" "\${dp}"
+        done
+    fi
     """
 
     stub:

@@ -153,9 +153,10 @@
                 "fold",
                 "fold/HEK293T",
                 "fold/HEK293T/HEK293T.rfstructextract.log",
-                "fold/HEK293T/bp",
-                "fold/HEK293T/bp/ENST00000389680.2.bp",
-                "fold/HEK293T/bp/ENST00000389680.2.bpp.tsv",
+                "fold/HEK293T/db",
+                "fold/HEK293T/db/ENST00000389680.2.db",
+                "fold/HEK293T/dp",
+                "fold/HEK293T/dp/ENST00000389680.2.dp",
                 "fold/HEK293T/extracted_structures",
                 "fold/HEK293T/extracted_structures/dotbracket",
                 "fold/HEK293T/extracted_structures/dotbracket/ENST00000389680.2.db",
@@ -227,8 +228,8 @@
                 "HEK293T_untreated_r1.cutadapt.log:md5,4856eb413f38d6d5e1fefad1eef7896f",
                 "HEK293T_untreated_r1.trim.fastq.gz:md5,fe65d456b2621d98fb8f4e81a2cb4e90",
                 "HEK293T.rfstructextract.log:md5,235da3a9ff9d935968ea0c4e7ebe5740",
-                "ENST00000389680.2.bp:md5,1a95f077fc5b0646e51ba9b0d43400d7",
-                "ENST00000389680.2.bpp.tsv:md5,444695854d0dc541dd2dd5116f3a9349",
+                "ENST00000389680.2.db:md5,3dad82e7533e29b3416c3388312049bf",
+                "ENST00000389680.2.dp:md5,b8548226b7f9374b7e2b2ca12988d17f",
                 "ENST00000389680.2.db:md5,c0e789261e160b219df5a0b3edee26c6",
                 "ENST00000389680.2_3-459_ss.svg:md5,b1a0c2bfa1cfa8357fa2f80a78fadca2",
                 "ENST00000389680.2_463-482_ss.svg:md5,21f54ed0269eeb5c2d7d83ee9ac183f1",
@@ -252,7 +253,7 @@
                 "HEK293T_untreated_r1.stats:md5,cb0bd4e06f296b34f9b871a6c39c4072"
             ]
         ],
-        "timestamp": "2026-10-13T10:35:58.460052",
+        "timestamp": "2026-12-08T13:33:42.009525",
         "meta": {
             "nf-test": "0.9.4",
             "nextflow": "26.04.3"
