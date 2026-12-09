@@ -46,7 +46,6 @@ All paths are relative to the top-level output directory specified with `--outdi
 │   │   ├── structures/r2dt.log
 │   │   ├── structures/viennarna/*.svg
 │   │   ├── rdat/*.rdat
-│   │   ├── db/*.db
 │   │   ├── dp/*.dp
 │   │   ├── shannon/*.wig
 │   │   ├── rffold.log
@@ -278,7 +277,6 @@ The headline number is the pairwise correlation (here Pearson 0.765 between the 
   - `structures/viennarna/<transcript>.svg`: RNAplot 2D structure diagram drawn by ViennaRNA.
   - `structures/r2dt.log`: log of transcripts drawn/skipped by R2DT.
   - `rdat/<transcript>.rdat`: RDAT-format file (compatible with RMDB) which summarises results (sequence, dot-bracket notation, reactivities) and key parameters for how it was produced.
-  - `db/<transcript>.db`: The `rf-fold` structure in dot-bracket notation (name, sequence, structure), the same structure as in the RDAT.
   - `dp/<transcript>.dp`: The `rf-fold` dot plot, keeping pairs at 10% probability or above: the transcript length, a header line, then one row per base pair (`i`, `j`, 1-based, and `-log10` of the pairing probability). These pairs are the ones drawn in the `.bp` files below. Written unless `--skip_rffold_dotplot` is set.
   - `shannon/<transcript>.wig`: Per-transcript Shannon entropy in transcript coordinates. These are merged into the genome or transcript-coordinate BigWigs below.
   - `rffold.log`: Raw `rf-fold` console output.
