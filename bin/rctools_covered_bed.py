@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Author: Victoria Begley (begley@ebi.ac.uk)
+# Author: Victoria Begley (@Vicbeg)
 # License: MIT
 """Build a 4-column BED of covered transcripts and their spliced lengths from a GTF.
 

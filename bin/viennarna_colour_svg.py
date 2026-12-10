@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Author: Victoria Begley (begley@ebi.ac.uk)
+# Author: Victoria Begley (@Vicbeg)
 # License: MIT
 """Colour a ViennaRNA RNAplot SVG with SHAPE reactivity bubbles.
 

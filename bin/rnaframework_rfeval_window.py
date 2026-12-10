@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-# Author: Victoria Begley (begley@ebi.ac.uk)
+# Author: Victoria Begley (@Vicbeg)
 # License: MIT
 """Window rf-norm XML reactivities to user-supplied reference-structure regions.
 
