@@ -65,6 +65,9 @@
                 "RNAFRAMEWORK_TORDAT": {
                     "python": "3.12.12"
                 },
+                "SAMTOOLS_COVERAGE": {
+                    "samtools": 1.24
+                },
                 "SAMTOOLS_FLAGSTAT": {
                     "samtools": "1.23.1"
                 },
@@ -182,6 +185,10 @@
                 "norm/transcript_bw/E_coli_DH5a_reactivity_transcript.bw",
                 "pipeline_info",
                 "pipeline_info/nf_core_rnastructurome_software_mqc_versions.yml",
+                "pipeline_info/qc_gate",
+                "pipeline_info/qc_gate/coverage",
+                "pipeline_info/qc_gate/coverage/E_coli_DH5a_treated.txt",
+                "pipeline_info/qc_gate/qc_gate_report.tsv",
                 "samtools",
                 "samtools/E_coli_DH5a_treated.flagstat",
                 "samtools/E_coli_DH5a_treated.idxstats",
@@ -220,6 +227,8 @@
                 "16S_rRNA.xml:md5,55963e74eec24e83e6fcdd2e13af2fd3",
                 "E_coli_DH5a_reactivity_genome.bw:md5,daad4381dda93cb64d9ba39bdb8b6767",
                 "E_coli_DH5a_reactivity_transcript.bw:md5,4caafeef97edb71d1e8d7bd0fa6b0a81",
+                "E_coli_DH5a_treated.txt:md5,cf2982ec686f50db036c90a112b1f9f2",
+                "qc_gate_report.tsv:md5,f34f3dc561d206481c6a7b842782c285",
                 "E_coli_DH5a_treated.flagstat:md5,3ae0d61d9a97aec743936fa246db76db",
                 "E_coli_DH5a_treated.idxstats:md5,f88021e124e67ac7bfc304e3d1030313",
                 "E_coli_DH5a_treated.stats:md5,d8a11c6fbd7f5446f3376a08cc917e1e"

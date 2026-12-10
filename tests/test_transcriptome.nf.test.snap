@@ -61,6 +61,9 @@
                 "RNAFRAMEWORK_TORDAT": {
                     "python": "3.12.12"
                 },
+                "SAMTOOLS_COVERAGE": {
+                    "samtools": 1.24
+                },
                 "SAMTOOLS_FLAGSTAT": {
                     "samtools": "1.23.1"
                 },
@@ -191,6 +194,11 @@
                 "norm/transcript_bw/HEK293T_reactivity_transcript.bw",
                 "pipeline_info",
                 "pipeline_info/nf_core_rnastructurome_software_mqc_versions.yml",
+                "pipeline_info/qc_gate",
+                "pipeline_info/qc_gate/coverage",
+                "pipeline_info/qc_gate/coverage/HEK293T_treated_r1.txt",
+                "pipeline_info/qc_gate/coverage/HEK293T_untreated_r1.txt",
+                "pipeline_info/qc_gate/qc_gate_report.tsv",
                 "samtools",
                 "samtools/HEK293T_treated_r1.flagstat",
                 "samtools/HEK293T_treated_r1.idxstats",
@@ -242,6 +250,9 @@
                 "ENST00000389680.2.xml:md5,2d658aca89e108ae438d0c5e97de050a",
                 "HEK293T_reactivity_genome.bw:md5,64e6892cb319b73d984eea2068239af5",
                 "HEK293T_reactivity_transcript.bw:md5,b2485481e2a71ce8ba85d08aeed76695",
+                "HEK293T_treated_r1.txt:md5,747307d72757c9b677644bd6ecd7826d",
+                "HEK293T_untreated_r1.txt:md5,c84fe829c2454fdd5fccb040ed992727",
+                "qc_gate_report.tsv:md5,35ba024bf349ac0d23162cd5e8549107",
                 "HEK293T_treated_r1.flagstat:md5,dde964b625e668271a6435c73e7a3b0a",
                 "HEK293T_treated_r1.idxstats:md5,a2347c862450eab5f59f843f79f715d3",
                 "HEK293T_treated_r1.stats:md5,4d584d3e15077f884a9dec1980c2b0ae",
