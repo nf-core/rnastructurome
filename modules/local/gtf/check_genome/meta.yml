@@ -1,5 +1,5 @@
 name: gtf_check_genome
-description: Checks that a GTF fits a genome FASTA (every GTF contig present, no feature past its contig end) and fails otherwise.
+description: Checks that a GTF fits a genome FASTA (every GTF contig present, no feature past its contig end) and reports PASS or FAIL; the task succeeds either way so the report is published.
 keywords:
   - gtf
   - genome
@@ -27,8 +27,11 @@ output:
           description: Reference metadata
       - "*.gtf_genome_check.tsv":
           type: file
-          description: One line per reference with the verdict and counts
+          description: Header and one row per reference (reference, status, detail) with the verdict and counts
           pattern: "*.gtf_genome_check.tsv"
+      - "tail -n 1 ${meta.id}.gtf_genome_check.tsv | cut -f 2":
+          type: string
+          description: Check status, PASS or FAIL
   versions_python:
     - - ${task.process}:
           type: string

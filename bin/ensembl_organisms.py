@@ -61,8 +61,8 @@ def retry(action, what: str):
             time.sleep(BACKOFF * 2 ** (attempt - 1))
 
 
-def expected_md5(dir_url: str, filename: str, timeout: int = 60) -> str | None:
-    # md5sum.txt lines are "<md5>  <relative path>"; returns None when the file is not listed
+def expected_md5(dir_url: str, filename: str, timeout: int = 60) -> str:
+    # md5sum.txt lines are "<md5>  <relative path>"; an unlisted file is an error, so a pinned download is never unverified
     def read():
         with urllib.request.urlopen(f"{dir_url}md5sum.txt", timeout=timeout) as response:
             return response.read().decode("utf-8", errors="ignore")
@@ -70,7 +70,7 @@ def expected_md5(dir_url: str, filename: str, timeout: int = 60) -> str | None:
         parts = line.split()
         if len(parts) == 2 and parts[1] == filename:
             return parts[0].lower()
-    return None
+    raise ChecksumError(f"{filename} is not listed in {dir_url}md5sum.txt, so the pinned download cannot be verified; check the pin, or pass --fasta and --gtf")
 
 
 class _HashingReader(io.RawIOBase):
@@ -88,12 +88,12 @@ class _HashingReader(io.RawIOBase):
         return len(data)
 
 
-def download_verified(url: str, output: str, md5: str | None, decompress: bool, timeout: int = 600) -> str:
+def download_verified(url: str, output: str, md5: str, decompress: bool, timeout: int = 600) -> str:
     # streams url to output (gunzipped when decompress), checks the md5 of the downloaded bytes, returns it
     return retry(lambda: _download_once(url, output, md5, decompress, timeout), url)
 
 
-def _download_once(url: str, output: str, md5: str | None, decompress: bool, timeout: int) -> str:
+def _download_once(url: str, output: str, md5: str, decompress: bool, timeout: int) -> str:
     with urllib.request.urlopen(url, timeout=timeout) as response:
         reader = _HashingReader(response)
         with open(output, "wb") as out:
@@ -106,6 +106,6 @@ def _download_once(url: str, output: str, md5: str | None, decompress: bool, tim
         while reader.read(1024 * 1024):
             pass
     got = reader.md5.hexdigest()
-    if md5 and got != md5:
+    if got != md5:
         raise ChecksumError(f"md5 mismatch for {url}: expected {md5}, got {got}")
     return got

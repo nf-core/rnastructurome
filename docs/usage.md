@@ -118,7 +118,7 @@ The `organism` value (per-sample column or `--organism`) is used to resolve and 
 
 For organisms not in Ensembl, the pipeline falls back to NCBI using pre-configured RefSeq accessions. The following are already built-in: Influenza A, SARS-CoV-2, Dengue virus, Zika virus, HIV-1, Rotavirus A, and Escherichia coli (K-12 MG1655). For any other organism, the pipeline will attempt an NCBI auto-search.
 
-For the organisms most used in chemical probing and other common model organisms, the genome and its annotation are pinned to one Ensembl genebuild (`conf/ensembl_genomes.config`), so every run with the same pipeline version downloads the same files. Pinned genomes come from the accession-keyed Ensembl FTP (`https://ftp.ebi.ac.uk/pub/ensemblorganisms`) and are checked against its `md5sum.txt`:
+For the organisms most used in chemical probing and other common model organisms, the genome and its annotation are pinned to one Ensembl genebuild (`conf/ensembl_genomes.config`), so every run with the same pipeline version downloads the same files. Pinned genomes come from the accession-keyed Ensembl FTP (`https://ftp.ebi.ac.uk/pub/ensemblorganisms`) and are checked against its `md5sum.txt`; a file that `md5sum.txt` does not list stops the run rather than downloading unchecked:
 
 | Organism                  | Assembly          | Pin (`<assembly accession>/<provider>/<genebuild>`) |
 | ------------------------- | ----------------- | --------------------------------------------------- |

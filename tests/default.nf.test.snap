@@ -20,6 +20,9 @@
                 "FASTQC_PRE": {
                     "fastqc": "0.12.1"
                 },
+                "GTF_CHECK_GENOME": {
+                    "python": "3.12.12"
+                },
                 "MERGE_BP": {
                     "python": "3.12.12"
                 },
@@ -185,6 +188,8 @@
                 "norm/transcript_bw/HEK293T_reactivity_transcript.bw",
                 "pipeline_info",
                 "pipeline_info/nf_core_rnastructurome_software_mqc_versions.yml",
+                "reference",
+                "reference/homo_sapiens.gtf_genome_check.tsv",
                 "rseqc",
                 "rseqc/HEK293T_treated_r1.infer_experiment.txt",
                 "rseqc/HEK293T_untreated_r1.infer_experiment.txt",
@@ -260,6 +265,7 @@
                 "ENST00000389680.xml:md5,1d188bb4842a19e9c2a4ccf626a06d0d",
                 "HEK293T_reactivity_genome.bw:md5,64e6892cb319b73d984eea2068239af5",
                 "HEK293T_reactivity_transcript.bw:md5,437c5d5803ef165850bfc74e9924a974",
+                "homo_sapiens.gtf_genome_check.tsv:md5,36ca62c48f65aa95313e9c74f87db50b",
                 "HEK293T_treated_r1.infer_experiment.txt:md5,4698d9a346e38272856ff8b57fff307b",
                 "HEK293T_untreated_r1.infer_experiment.txt:md5,3513e0f2eaf30f69107be20af46228c2",
                 "HEK293T_treated_r1.flagstat:md5,dde964b625e668271a6435c73e7a3b0a",

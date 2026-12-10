@@ -51,6 +51,9 @@
                 "FASTQC_PRE": {
                     "fastqc": "0.12.1"
                 },
+                "GTF_CHECK_GENOME": {
+                    "python": "3.12.12"
+                },
                 "MERGE_BP": {
                     "python": "3.12.12"
                 },
@@ -149,7 +152,7 @@
                 }
             }
         ],
-        "timestamp": "2026-10-11T16:18:44.685844",
+        "timestamp": "2026-12-09T17:26:03.396281",
         "meta": {
             "nf-test": "0.9.4",
             "nextflow": "26.04.3"

@@ -25,12 +25,13 @@ nextflow_process {
         then {
             assertAll(
                 { assert process.success },
+                { assert process.out.report[0][2] == 'PASS' },
                 { assert path(process.out.report[0][1]).text.contains('OK: GTF contigs 2') }
             )
         }
     }
 
-    test("fails a GTF whose contig names are not in the genome") {
+    test("reports FAIL for a GTF whose contig names are not in the genome") {
         when {
             process {
                 """
@@ -44,8 +45,9 @@ nextflow_process {
         }
         then {
             assertAll(
-                { assert process.failed },
-                { assert process.stdout.join('\n').contains('Missing: chr1') || process.stderr.join('\n').contains('Missing: chr1') }
+                { assert process.success },
+                { assert process.out.report[0][2] == 'FAIL' },
+                { assert path(process.out.report[0][1]).text.contains('Missing: chr1') }
             )
         }
     }

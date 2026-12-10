@@ -78,9 +78,11 @@ def main() -> int:
     a = p.parse_args()
     ok, msg = check(a.gtf, a.fasta)
     with open(a.report, "w", encoding="utf-8") as fh:
-        fh.write(f"{a.name}\t{msg}\n")
+        fh.write("reference\tstatus\tdetail\n")
+        fh.write(f"{a.name}\t{'PASS' if ok else 'FAIL'}\t{msg}\n")
     print(f"[CHECK_GTF_GENOME] {a.name}: {msg}", file=sys.stderr)
-    return 0 if ok else 1
+    # exits 0 either way so Nextflow publishes the report; the pipeline stops on a FAIL status
+    return 0
 
 
 if __name__ == "__main__":

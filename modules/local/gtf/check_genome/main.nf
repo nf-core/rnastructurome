@@ -11,14 +11,14 @@ process GTF_CHECK_GENOME {
     tuple val(meta), path(gtf), path(fasta)
 
     output:
-    tuple val(meta), path("${meta.id}.gtf_genome_check.tsv"), emit: report
+    tuple val(meta), path("${meta.id}.gtf_genome_check.tsv"), eval("tail -n 1 ${meta.id}.gtf_genome_check.tsv | cut -f 2"), emit: report
     tuple val("${task.process}"), val('python'), eval("python3 --version 2>&1 | sed 's/^Python //'"), topic: versions, emit: versions_python
 
     when:
     task.ext.when == null || task.ext.when
 
     script:
-    // fails the task when a GTF contig is missing from the genome or a feature runs past its contig end
+    // status FAIL when a GTF contig is missing from the genome or a feature runs past its contig end; the task itself succeeds so the report is published
     """
     check_gtf_genome.py \\
         --gtf "${gtf}" \\
@@ -29,6 +29,6 @@ process GTF_CHECK_GENOME {
 
     stub:
     """
-    printf '%s\\tOK: stub\\n' "${meta.id}" > ${meta.id}.gtf_genome_check.tsv
+    printf 'reference\\tstatus\\tdetail\\n%s\\tPASS\\tOK: stub\\n' "${meta.id}" > ${meta.id}.gtf_genome_check.tsv
     """
 }
