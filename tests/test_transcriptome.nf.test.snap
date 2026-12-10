@@ -44,19 +44,19 @@
                     "python": "3.12.12"
                 },
                 "RNAFRAMEWORK_RFCOUNT": {
-                    "rnaframework": "2.9.8"
+                    "rnaframework": "2.9.9"
                 },
                 "RNAFRAMEWORK_RFFOLD": {
-                    "rnaframework": "2.9.8"
+                    "rnaframework": "2.9.9"
                 },
                 "RNAFRAMEWORK_RFNORM": {
-                    "rnaframework": "2.9.8"
+                    "rnaframework": "2.9.9"
                 },
                 "RNAFRAMEWORK_RFSTRUCTEXTRACT": {
-                    "rnaframework": "2.9.8"
+                    "rnaframework": "2.9.9"
                 },
                 "RNAFRAMEWORK_RFWIGGLE": {
-                    "rnaframework": "2.9.8"
+                    "rnaframework": "2.9.9"
                 },
                 "RNAFRAMEWORK_TORDAT": {
                     "python": "3.12.12"

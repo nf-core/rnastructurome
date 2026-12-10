@@ -4,8 +4,8 @@ process RNAFRAMEWORK_RFJACKKNIFE {
 
     conda "${moduleDir}/environment.yml"
     container "${ workflow.containerEngine in ['singularity', 'apptainer'] && !task.ext.singularity_pull_docker_container ?
-        'oras://community.wave.seqera.io/library/rnaframework_findutils:a2ed531525463ed6' :
-        'community.wave.seqera.io/library/rnaframework_findutils:70fa3c51935922d9' }"
+        'oras://community.wave.seqera.io/library/rnaframework_findutils:07bdcd4950de26dd' :
+        'community.wave.seqera.io/library/rnaframework_findutils:0594c6cb9a19424b' }"
 
     input:
     tuple val(meta), path(xml, stageAs: "input*/*")
@@ -27,16 +27,7 @@ process RNAFRAMEWORK_RFJACKKNIFE {
     export TERM="\${TERM:-xterm}"
     log_tmp="\$(mktemp "${prefix}_jackknife.XXXXXX.log")"
 
-    # rf-jackknife 2.9.8 counts the first of k references k times, the next k-1, ..., and skips range limits with a command-line step (dincarnato/RNAFramework#101); run a fixed copy, or the original if the fix no longer applies
-    rfjk_path="\$(perl -MCwd=abs_path -e 'print abs_path(shift)' "\$(command -v rf-jackknife)")"
-    rfjk=(rf-jackknife)
-    if rfjackknife_patch.pl "\${rfjk_path}" rf-jackknife.patched; then
-        rfjk=(perl -I "\$(dirname "\${rfjk_path}")/lib" rf-jackknife.patched)
-    else
-        echo "[RNAFRAMEWORK_RFJACKKNIFE] could not apply the rf-jackknife fix to \${rfjk_path}; running it unpatched" >&2
-    fi
-
-    "\${rfjk[@]}" \\
+    rf-jackknife \\
         -p ${task.cpus} \\
         -o ${prefix}_jackknife \\
         -ow \\

@@ -4,8 +4,8 @@ process RNAFRAMEWORK_RFNORMFACTOR {
 
     conda "${moduleDir}/environment.yml"
     container "${ workflow.containerEngine in ['singularity', 'apptainer'] && !task.ext.singularity_pull_docker_container ?
-        'oras://community.wave.seqera.io/library/rnaframework_findutils:a2ed531525463ed6' :
-        'community.wave.seqera.io/library/rnaframework_findutils:70fa3c51935922d9' }"
+        'oras://community.wave.seqera.io/library/rnaframework_findutils:07bdcd4950de26dd' :
+        'community.wave.seqera.io/library/rnaframework_findutils:0594c6cb9a19424b' }"
 
     input:
     tuple val(meta), path(treated), path(untreated), path(denatured), path(rci_files)
@@ -62,18 +62,9 @@ process RNAFRAMEWORK_RFNORMFACTOR {
     # is auto-enabled, so a shortfall must NOT break the run — capture the status, warn, and emit no
     # factor file. The subworkflow then leaves rf-norm to normalise this reference per-sample.
     # No transcript covered in every sample (e.g. each sample probed one segment alone) is the same shortfall.
-    # rf-normfactor 2.9.8 lacks rf-norm's guards for a zero denatured rate and a zero RT-stop mean (threads die, so factors are lost or partial); run a fixed copy, or the original if the fix no longer applies
-    rfnf_path="\$(perl -MCwd=abs_path -e 'print abs_path(shift)' "\$(command -v rf-normfactor)")"
-    rfnf=(rf-normfactor)
-    if rfnormfactor_patch.pl "\${rfnf_path}" rf-normfactor.patched; then
-        rfnf=(perl -I "\$(dirname "\${rfnf_path}")/lib" rf-normfactor.patched)
-    else
-        echo "[RNAFRAMEWORK_RFNORMFACTOR] could not apply the rf-normfactor fixes to \${rfnf_path}; running it unpatched" >&2
-    fi
-
     set +e
     if [[ "\${align_status}" -eq 0 ]]; then
-        "\${rfnf[@]}" \\
+        rf-normfactor \\
             -p ${task.cpus} \\
             -o ${prefix}.norm_factors.txt \\
             -ow \\

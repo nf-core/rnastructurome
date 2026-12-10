@@ -67,7 +67,7 @@ nextflow_process {
 
     test("rfnormfactor - MaP with a denatured control") {
 
-        // Siegfried scoring divides by the denatured mutation rate, which is 0 at most positions of these sparse BAMs; unpatched rf-normfactor 2.9.8 crashes here
+        // Siegfried scoring divides by the denatured mutation rate, 0 at most positions of these sparse BAMs: rf-normfactor 2.9.8 threads crashed here, 2.9.9 stops cleanly with no bases to normalise on
         setup {
             run("RNAFRAMEWORK_RFCOUNT") {
                 script "../../count/main.nf"
@@ -121,8 +121,9 @@ nextflow_process {
         then {
             assertAll(
                 { assert process.success },
-                { assert process.out.factors.size() == 1 },
-                { assert !path(process.out.log[0][1]).text.contains('terminated abnormally') }
+                { assert process.out.factors.size() == 0 },
+                { assert !path(process.out.log[0][1]).text.contains('terminated abnormally') },
+                { assert path(process.out.log[0][1]).text.contains('No bases left for normalization') }
             )
         }
     }
