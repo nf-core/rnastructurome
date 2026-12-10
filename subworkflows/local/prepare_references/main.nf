@@ -342,7 +342,12 @@ workflow PREPARE_REFERENCES {
                 .join(ch_reference_gtf_keyed)
                 .map { _key, fasta_tuple, gtf_tuple -> [ gtf_tuple[0], gtf_tuple[1], fasta_tuple[1] ] }
         )
-        def ch_gtf_checked_keyed = GTF_CHECK_GENOME.out.report.map { meta, _report -> [ meta.id.toString(), true ] }
+        def ch_gtf_checked_keyed = GTF_CHECK_GENOME.out.report.map { meta, report, status ->
+            if (status != 'PASS') {
+                error("GTF does not fit the genome for reference '${meta.id}': ${report.readLines().last().tokenize('\t').last()} Report: ${params.outdir}/reference/${meta.id}.gtf_genome_check.tsv")
+            }
+            [ meta.id.toString(), true ]
+        }
 
         // Build one STAR index per reference using the genome FASTA + GTF (Ensembl soft-masked
         // toplevel assembly, or the NCBI FASTA for bacteria/viruses), after its GTF check.

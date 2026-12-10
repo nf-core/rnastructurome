@@ -51,6 +51,9 @@
                 "FASTQC_PRE": {
                     "fastqc": "0.12.1"
                 },
+                "GTF_CHECK_GENOME": {
+                    "python": "3.12.12"
+                },
                 "MERGE_BP": {
                     "python": "3.12.12"
                 },

@@ -43,9 +43,9 @@ def test_check_flags_accession_named_genome(tmp_path):
     assert not ok and "another assembly or uses other contig names" in msg
 
 
-def test_main_exits_nonzero_and_writes_report_on_failure(tmp_path, monkeypatch):
+def test_main_exits_zero_and_reports_fail_status(tmp_path, monkeypatch):
     g, f = _write(tmp_path, "X\ts\texon\t1\t5\t.\t+\t.\tx;\n")
     rep = tmp_path / "r.tsv"
     monkeypatch.setattr(sys, "argv", ["check_gtf_genome.py", "--gtf", g, "--fasta", f, "--report", str(rep), "--name", "ref"])
-    assert cg.main() == 1
-    assert rep.read_text().startswith("ref\tFAILED")
+    assert cg.main() == 0
+    assert rep.read_text().splitlines()[1].startswith("ref\tFAIL\tFAILED: ")

@@ -219,7 +219,8 @@ def test_pin_dir_builds_genebuild_directory():
 def test_expected_md5_reads_md5sum_txt():
     d = eo.pin_dir(f"file://{_ORGS_FIXTURE}", _PIN, "genome")
     assert eo.expected_md5(d, "softmasked.fa.bgz") == "d836255013a9ed5c48cf858cd72d8865"
-    assert eo.expected_md5(d, "unlisted.fa.bgz") is None
+    with pytest.raises(eo.ChecksumError, match="not listed"):
+        eo.expected_md5(d, "unlisted.fa.bgz")
 
 
 def test_download_pinned_genome_decompresses_and_records_url(tmp_path):

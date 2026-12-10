@@ -167,8 +167,6 @@ def download_pinned(args: argparse.Namespace) -> int:
     dir_url = ensembl_organisms.pin_dir(args.organisms_base_url, args.pin, "genome")
     url = f"{dir_url}softmasked.fa.bgz"
     md5 = ensembl_organisms.expected_md5(dir_url, "softmasked.fa.bgz")
-    if md5 is None:
-        print(f"[ENSEMBL_GENOME] warning: softmasked.fa.bgz not listed in {dir_url}md5sum.txt; downloading unverified", file=sys.stderr)
     got = ensembl_organisms.download_verified(url, args.output, md5, decompress=True)
     print(f"[ENSEMBL_GENOME] Pinned genome {args.pin}: {url} (md5 {got})", file=sys.stderr)
     with open(args.source_url, "w", encoding="utf-8") as fh:

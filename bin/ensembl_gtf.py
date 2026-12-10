@@ -205,8 +205,6 @@ def download_pinned(args: argparse.Namespace) -> int:
     dir_url = ensembl_organisms.pin_dir(args.organisms_base_url, args.pin, "geneset")
     url = f"{dir_url}genes.gtf.gz"
     md5 = ensembl_organisms.expected_md5(dir_url, "genes.gtf.gz")
-    if md5 is None:
-        print(f"[ENSEMBL_GTF] warning: genes.gtf.gz not listed in {dir_url}md5sum.txt; downloading unverified", file=sys.stderr)
     got = ensembl_organisms.download_verified(url, args.output, md5, decompress=False)
     print(f"[ENSEMBL_GTF] Pinned annotation {args.pin}: {url} (md5 {got})", file=sys.stderr)
     with open(args.source_urls, "w", encoding="utf-8") as handle:
