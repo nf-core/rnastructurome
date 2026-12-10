@@ -40,7 +40,8 @@ process RNAFRAMEWORK_RFNORM {
             # rf-normfactor -ni writes one column per base; rf-norm takes "A:x,C:y", skipping NaN bases.
             nf_value="\$(awk -F'\\t' -v k="\${nf_key}" 'NR == 1 { for (i = 2; i <= NF; i++) h[i] = \$i; next } \$1 == k { for (i = 2; i <= NF; i++) if (\$i != "NaN") s = s (s == "" ? "" : ",") h[i] ":" \$i; print s; exit }' "${norm_factor}")"
         else
-            nf_value="\$(awk -v k="\${nf_key}" '\$1 == k { print \$2; exit }' "${norm_factor}")"
+            # 90% winsorising has two factors (5th and 95th percentiles), which rf-norm takes as "x,y"
+            nf_value="\$(awk -v k="\${nf_key}" '\$1 == k { v = \$2; if (NF >= 3) v = v "," \$3; print v; exit }' "${norm_factor}")"
         fi
         if [[ -n "\${nf_value}" ]]; then
             norm_factor_arg="-nf \${nf_value}"
