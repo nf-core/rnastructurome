@@ -35,9 +35,11 @@ def idSanitizeOrganisms() {
     ['saccharomyces_cerevisiae']
 }
 
-// Pinned genebuild for an Ensembl species, used only while --ensembl_release is left at current/latest
+// Pinned genebuild for an Ensembl species: a user override always wins, built-in pins apply only while --ensembl_release is current/latest
 def genomePin(species) {
-    params.ensembl_release?.toString() in ['current', 'latest'] ? params.ensembl_genome_pins?.get(species?.toString()) : null
+    def key = species?.toString()
+    def builtin = params.ensembl_release?.toString() in ['current', 'latest'] ? params.ensembl_genome_pins?.get(key) : null
+    params.ensembl_genome_pin_overrides?.get(key) ?: builtin
 }
 
 workflow PREPARE_REFERENCES {

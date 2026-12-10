@@ -156,15 +156,11 @@ For the organisms most used in chemical probing and other common model organisms
 | Physcomitrium patens      | Phypa_V3          | `GCA_000002425.2/community_jgi/2018_04`             |
 | Chlamydomonas reinhardtii | v5.5              | `GCA_000002595.3/genbank/2018_01`                   |
 
-Other eukaryotes are downloaded from the Ensembl release given by `--ensembl_release` (default `current`, so the newest release at the time of the run). Setting `--ensembl_release` to a release number turns the pins off and downloads every organism from that release. Viruses and bacteria use the RefSeq accessions listed above, which include the sequence version. The transcriptome route (`--transcriptome`) is not pinned, as the pinned genebuilds have no ncRNA FASTA. To pin another organism, or a different genebuild, set `ensembl_genome_pins` in a custom config (`-c`), keyed by Ensembl species name. This replaces the whole table, so copy the entries you still want from `conf/ensembl_genomes.config`; each genebuild's directory is listed on the accession-keyed FTP and in its `species.json`.
+Other eukaryotes are downloaded from the Ensembl release given by `--ensembl_release` (default `current`, so the newest release at the time of the run). Setting `--ensembl_release` to a release number turns the pins off and downloads every organism from that release. Viruses and bacteria use the RefSeq accessions listed above, which include the sequence version. The transcriptome route (`--transcriptome`) is not pinned, as the pinned genebuilds have no ncRNA FASTA. To use another assembly or genebuild for an organism, or to pin one that is not in the table, set `ensembl_genome_pin_overrides` in a `-params-file`, keyed by Ensembl species name. Only the organisms you list change; the others keep their built-in pins. Your pins apply even when `--ensembl_release` is a release number. Each genebuild's directory is listed on the accession-keyed FTP and in its `species.json`.
 
-```groovy
-params {
-    ensembl_genome_pins = [
-        'homo_sapiens'     : 'GCA_000001405.29/ensembl/2026_04',
-        '<ensembl_species>': '<assembly accession>/<provider>/<YYYY_MM>'
-    ]
-}
+```yaml
+ensembl_genome_pin_overrides:
+  danio_rerio: <assembly accession>/<provider>/<YYYY_MM>
 ```
 
 Before building the STAR index, each GTF is checked against its genome: every GTF contig must be in the FASTA and no feature may run past a contig's end. A GTF from another assembly, or with other contig names (for example a `chr` prefix on one side only), stops the run with the reason in `reference/<reference>.gtf_genome_check.tsv`. For a publication, pass the files published under `reference/` with `--fasta` and `--gtf` to fix the reference completely.
