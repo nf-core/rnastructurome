@@ -4,8 +4,8 @@ process RNAFRAMEWORK_RFEVAL {
 
     conda "${moduleDir}/environment.yml"
     container "${ workflow.containerEngine in ['singularity', 'apptainer'] && !task.ext.singularity_pull_docker_container ?
-        'oras://community.wave.seqera.io/library/rnaframework_findutils:07bdcd4950de26dd' :
-        'community.wave.seqera.io/library/rnaframework_findutils:0594c6cb9a19424b' }"
+        'oras://community.wave.seqera.io/library/rnaframework_viennarna_findutils:b45ef244a4b76e70' :
+        'community.wave.seqera.io/library/rnaframework_viennarna_findutils:bacfe0c5d334edde' }"
 
     input:
     tuple val(meta), path(xml, stageAs: "xml_input*/*")

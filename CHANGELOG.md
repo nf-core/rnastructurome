@@ -62,6 +62,7 @@ Boolean options that were on by default are renamed so that every boolean defaul
 ### `Dependencies`
 
 - RNA Framework 2.9.8 to 2.9.9, which fixes the `rf-normfactor` and `rf-jackknife` bugs above; it also fixes `rf-correlate` with sample labels containing `:` and `rf-count -om` not converting U to T.
+- The RNA Framework containers and conda environments pin ViennaRNA 2.7.2, the version the `rf-fold` DMS and NAI defaults were calibrated with; without the pin RNA Framework 2.9.9 resolves ViennaRNA 2.8.0, which changes `rf-jackknife` results.
 
 | software      | previously | now   |
 | ------------- | ---------- | ----- |

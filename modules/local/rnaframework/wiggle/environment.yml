@@ -3,4 +3,5 @@ channels:
   - bioconda
 dependencies:
   - bioconda::rnaframework=2.9.9
+  - bioconda::viennarna=2.7.2
   - conda-forge::findutils
