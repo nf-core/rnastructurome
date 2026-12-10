@@ -142,5 +142,5 @@ workflow FASTQ_QC_TRIM {
     rtstop_trimmed = ch_rtstop_trimmed_for_align   // channel: [ val(meta), [ reads ] ]
     map_trimmed    = ch_map_trimmed_for_align      // channel: [ val(meta), [ reads ] ]
     multiqc_files  = ch_multiqc_files              // channel: queue of mqc files
-    fastqc_post_zip = FASTQC_POST.out.zip          // channel: [ val(meta), path(zip) ], for the QC gate
+    fastqc_post_zip = FASTQC_POST.out.zip.map { meta, zip -> [ meta + [id: meta.id.toString().replaceFirst(/_trimmed$/, '')], zip ] } // channel: [ val(meta), path(zip) ], sample ID without _trimmed for the QC gate
 }
