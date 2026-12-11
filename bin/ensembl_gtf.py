@@ -137,8 +137,7 @@ def _try_bacteria(release: str, species: str) -> tuple[str, str]:
 
 
 def _try_eg_collections(release: str, species: str) -> tuple[str, str, str]:
-    """Search EnsemblGenomes <division>_<group>_collection/ dirs (e.g. fungi) for *species* or a
-    strain/assembly-suffixed variant; return (species_root_url, gtf_name, division_name)."""
+    """Find species, or a strain-suffixed variant, in the EnsemblGenomes collection dirs."""
     release_path = release_path_for_value(release)
     prefix = f"{species}_"
     for division_name, division_base in _EG_FLAT_DIVISIONS:
@@ -201,7 +200,7 @@ def _find_species(base_url: str, release: str, species: str) -> tuple[str, str, 
 
 
 def download_pinned(args: argparse.Namespace) -> int:
-    # pinned annotation: the genebuild's genes.gtf.gz, kept gzipped (the module decompresses), md5-checked
+    # pinned annotation: the genebuild's genes.gtf.gz, md5-checked and kept gzipped
     dir_url = ensembl_organisms.pin_dir(args.organisms_base_url, args.pin, "geneset")
     url = f"{dir_url}genes.gtf.gz"
     md5 = ensembl_organisms.expected_md5(dir_url, "genes.gtf.gz")

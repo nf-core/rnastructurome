@@ -338,7 +338,7 @@ workflow PREPARE_REFERENCES {
     def ch_bowtie2_index_map = channel.value([:])
 
     if (!transcriptome) {
-        // A GTF from another assembly or with other contig names would map silently and misplace every record, so a failed check stops the run before STAR
+        // A GTF that does not fit the genome would misplace every record, so a failed check stops the run before STAR
         GTF_CHECK_GENOME(
             ch_reference_genome_fasta_keyed
                 .join(ch_reference_gtf_keyed)
@@ -351,8 +351,7 @@ workflow PREPARE_REFERENCES {
             [ meta.id.toString(), true ]
         }
 
-        // Build one STAR index per reference using the genome FASTA + GTF (Ensembl soft-masked
-        // toplevel assembly, or the NCBI FASTA for bacteria/viruses), after its GTF check.
+        // One STAR index per reference from its genome FASTA and GTF, after the GTF check
         def ch_star_build = ch_reference_genome_fasta_keyed
             .join(ch_reference_gtf_keyed, remainder: true)
             .join(ch_gtf_checked_keyed, remainder: true)

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Author: Victoria Begley (begley@ebi.ac.uk)
+# Author: Victoria Begley (@Vicbeg)
 # License: MIT
 """Check that a GTF fits a genome FASTA: every GTF contig exists and no feature runs past its contig end."""
 from __future__ import annotations
