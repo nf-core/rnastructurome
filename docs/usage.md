@@ -148,11 +148,11 @@ The STAR preset also differs by readout principle. RT-stop uses `--alignEndsType
 
 **Optional: transcriptome alignment with Bowtie**
 
-Add `--transcriptome` to align directly to a transcript FASTA instead of the genome. In this option, the pipeline downloads Ensembl cDNA + ncRNA FASTA files or for bacteria and viruses not in Ensembl it falls back to NCBI and builds a transcript FASTA from the genome assembly automatically. The aligner used depends on the probing principle: Bowtie for RT-stop and Bowtie2 for MaP.
+Add `--transcriptome` to align directly to a transcript FASTA instead of the genome. In this option, the pipeline downloads the Ensembl transcript FASTA (cDNA and ncRNA) or, for bacteria and viruses not in Ensembl it falls back to NCBI and builds a transcript FASTA from the genome assembly automatically. The aligner used depends on the probing principle: Bowtie for RT-stop and Bowtie2 for MaP.
 
 This route works well for bacteria and viruses since they lack introns and often their genome annotation is sparse or absent, or when you prefer to map directly to a curated set of transcripts. For bacteria and viruses, the pipeline enables the transcriptome (Bowtie) route automatically, so you do not need to pass `--transcriptome` explicitly.
 
-**Small-RNA libraries.** For size-selected libraries of small RNAs (tRNAs, snoRNAs, snRNAs, pre-miRNAs and other RNAs under ~200 nt), use the transcriptome route with a FASTA of the mature small-RNA sequences (`--transcriptome --fasta small_rnas.fa`) rather than the genome route. On the genome route, counts are assigned to the transcripts in the GTF, and a small RNA that lies inside a longer annotated transcript (for example a tRNA gene inside a lncRNA record) can be counted on the longer record, so its reactivities and structure are reported in the wrong frame. In the FASTA, merge near-identical copies (such as tRNA isodecoders that differ at one or two bases) into one record and set `--bowtie_all false`; otherwise reads also align to the other copies and the bases that differ are counted as mutations. Leave `--rfcount_map_max_coverage` unset for these libraries (see [rf-count](#rf-count)).
+**Small-RNA libraries.** For size-selected small RNAs (tRNAs, snoRNAs, snRNAs, pre-miRNAs and other RNAs under ~200 nt), use the transcriptome route with a FASTA of the mature sequences (`--transcriptome --fasta small_rnas.fa`), as on the genome route a small RNA inside a longer annotated transcript can be counted on that record. Merge near-identical copies (such as tRNA isodecoders) into one record, set `--bowtie_all false` and leave `--rfcount_map_max_coverage` unset.
 
 The transcriptome aligners are configured to retain isoform-compatible mappings by default, but Bowtie v1 and Bowtie2 handle this slightly differently. For RT-stop, Bowtie v1 uses `-a --best --strata`, so it reports all alignments in the best alignment stratum rather than lower-scoring valid hits. For MaP, Bowtie2 uses `-a` with the `--very-sensitive-local` preset by default, reporting all alignments it finds under that local, mutation-tolerant search mode.
 
@@ -162,7 +162,7 @@ Set `--bowtie_all false` if you want more restrictive reporting. For RT-stop/Bow
 
 `rf-count` quantifies chemical probing signal from the aligned transcript-coordinate BAM files produced either by the transcriptome route or by STAR `--quantMode TranscriptomeSAM` on the default genome route. If `--count_genome true` is set, the genome route instead uses `rf-count-genome` followed by `rf-rctools extract`. What exactly is counted depends on the principle: for RT-stop experiments it tallies read 3′ ends that accumulate at modified bases; for MaP it measures per-position mutation rates.
 
-On the genome route the pipeline infers each sample's strandedness with `RSeQC infer_experiment`. A sample is called stranded when at least half its reads are strand-assigned and 80% of those support one orientation, otherwise unstranded. Samples where inference cannot run (genome-route references whose GTF gives no usable annotation) are treated as unstranded. Set `--rfcount_strandedness first|second|unstranded` when the library type is known: it overrides the inferred value for every sample, with a warning where they differ (the default, `auto`, uses the inferred value). Inference can fail on ncRNA-only references: reads from unannotated mRNAs that overlap only antisense ncRNA records look like wrong-strand reads, so a stranded library can be called unstranded. For stranded MaP samples, antisense alignments are dropped before `rf-count` so reads are not also counted on overlapping antisense transcripts; unstranded MaP samples get a warning instead. When `--count_genome true` is used, `rf-count-genome` takes the inferred strandedness, with RT-stop libraries always treated as second-strand (this is fixed by experimental design), and `rf-rctools extract` then converts the genome-coordinate RC files to transcript-level RC files using the GTF before passing to `rf-norm`.
+On the genome route, `RSeQC infer_experiment` infers each sample's strandedness: stranded when at least half the reads are strand-assigned and 80% of those agree, otherwise (or when inference cannot run) unstranded. Stranded MaP samples drop antisense alignments before `rf-count`. `--rfcount_strandedness first|second|unstranded` overrides the inferred value, for example on ncRNA-only references, where stranded libraries can be called unstranded. With `--count_genome true`, `rf-count-genome` uses the same strandedness (RT-stop is always second-strand) and `rf-rctools extract` converts its output to transcript coordinates.
 
 For MaP samples, `RT_enzyme` controls several mutation-cleanup defaults. Set it per sample with the `RT_enzyme` samplesheet column, or globally with `--RT_enzyme` when the same enzyme was used for all rows. The pipeline currently distinguishes Group II Intron RTs, including TGIRT, from all other or unset enzymes; non-Group-II values use M-MLV-like defaults.
 
@@ -178,9 +178,9 @@ Other parameters worth knowing about:
 
 `--rfcount_primary_only` restricts counting to alignments marked as primary. This is most relevant when the aligner emits multiple records per read, such as STAR multimappers or Bowtie2 `--bowtie_all`/`-k` output; otherwise a read can contribute to more than one locus or transcript. For Bowtie v1 `--bowtie_all`, use `--bowtie_all false` and `--bowtie_k` if you need stricter one-alignment-per-read reporting.
 
-rf-count only counts transcripts with at least as many reads as the lower of `--rfnorm_nan` and `--rfnorm_normfactor_min_coverage` (by default 1000 for MaP and 50 for RT-stop). A base's coverage cannot exceed its transcript's read count, so the transcripts skipped could not have had a value in rf-norm or rf-normfactor; lowering either option lowers this filter with it. It does not apply with `--count_genome true`.
+rf-count skips transcripts with fewer reads than the lower of `--rfnorm_nan` and `--rfnorm_normfactor_min_coverage` (by default 1000 for MaP and 50 for RT-stop), as they could not get a value in rf-norm. This does not apply with `--count_genome true`.
 
-`--rfcount_map_max_coverage` downsamples reads in MaP samples, which helps when long transcripts are sequenced to extreme depths; `20000` works well for these, and the minimum allowed is `1000`. Once set, it applies to every transcript, not only those above the cap: `rf-count` estimates the median aligned read length, discards every read that starts within that distance of a transcript's 3′ end, and keeps at most a fixed number of reads per start position (the first ones in the BAM, not a random sample). On long transcripts this only thins reads near the 3′ end. On transcripts close to the read length, such as tRNAs and other small RNAs, most read start positions are discarded, and when shorter fragments (e.g. 5′ tRNA halves) fill the per-start quota the 3′ part of the transcript loses its coverage. Leave it unset for small-RNA libraries and other references made of short transcripts. It is ignored with `--count_genome true`, because `rf-count-genome` has no such option.
+`--rfcount_map_max_coverage` downsamples MaP reads on deeply sequenced long transcripts (`20000` works well; the minimum is `1000`). It applies to every transcript and drops reads that start near the 3′ end, so leave it unset for small RNAs and other short transcripts. It is ignored with `--count_genome true`.
 
 For the full list of available options see the [rf-count documentation](https://rnaframework-docs.readthedocs.io/en/latest/rf-count/). Any flag not exposed as a pipeline parameter can be passed directly via `ext.args` in a custom config.
 
@@ -249,24 +249,11 @@ Set `--correlate_img true` to additionally write the rf-correlate correlation he
 
 For the full list of available options see the [rf-correlate documentation](https://rnaframework-docs.readthedocs.io/en/latest/rf-correlate/).
 
-### QC gate
-
-The QC gate checks every run at several points and reports each check as PASS, WARN or FAIL, in `pipeline_info/qc_gate/qc_gate_report.tsv` and a MultiQC table. `--qc_gate` sets what happens on a FAIL: `warn` (the default) reports it and finishes the run, `stop` ends the run at the first FAIL and records it in `pipeline_info/qc_gate/qc_gate_failed.tsv`, and `off` skips the checks.
-
-These checks can FAIL:
-
-- **Post-trim FastQC** (read 1): Basic Statistics, Per base sequence quality, Per sequence quality scores, Per base N content or Adapter Content fails. A per-base quality failure that only positions reached by fewer than `--qc_fastqc_quality_min_reads_pct` (default `5`) % of reads carry, as in uploads of variable-length reads, only warns.
-- **Mapped reads**: under `--qc_min_mapped_pct` (default `60`) % after deduplication. Viral genomes (under 1 MB, at most 12 records) are checked on mean read depth instead (`--qc_min_mean_depth`, default `100`), as mapped % there mostly reflects host RNA in the library. Set `--qc_gate_on_depth` to check depth on every reference, for references that hold only part of the library, such as ncRNA-only transcriptomes.
-- **DMS signal** (DMS below pH 8 with an untreated control): A and C must carry more of the treated sample's mutations than G and U, after skipping sites the untreated control mutates in more than `--qc_max_untreated_site_rate` (default `0.1`) of reads, such as modified bases and SNPs.
-- **Replicate correlation**: the lowest pairwise rf-correlate correlation of a sample group, Pearson or Spearman, under `--qc_min_correlation` (default `0.5`).
-
-These checks only warn: the untreated sample's per-base mutation shares spreading over more than `--qc_max_untreated_base_spread` (default `15`) points, treated alignments not mutated more often than untreated ones, and treated alignments mutated less often than `--qc_min_treated_mutation_rate` (off by default). Their metrics are not corrected for base composition and saturate on long reads, so they are hints rather than evidence.
-
 ### rf-fold
 
 `rf-fold` predicts RNA secondary structures from normalised reactivity profiles using ViennaRNA. The pipeline groups XMLs by `sample_group`, merging replicates, and folds them together. Dot-bracket output is the default; enable CT format with `--rffold_ct`.
 
-`--rffold_slope` and `--rffold_intercept` control how reactivity values are converted into folding constraints. Left unset, they are chosen automatically from the sample's `chemical`: DMS uses slope `3.0`/intercept `-0.6` and NAI uses `2.2`/`-0.6`, chosen with `rf-jackknife` over public DMS and NAI datasets against comparative (CRW) rRNA and Rfam reference structures, as the single setting that improved agreement on average without making any dataset clearly worse; 2A3 uses `1`/`-0.4` ([Marinus et al. 2021](https://doi.org/10.1093/nar/gkaa1255)); any other or unspecified chemical falls back to `1.8`/`-0.6`. Set either flag explicitly to override, or calibrate optimal values from your own data with `rf-jackknife` (see below); jackknife values take priority over both the flags and the chemical-based defaults.
+`--rffold_slope` and `--rffold_intercept` control how reactivity values are converted into folding constraints. Left unset, they are chosen automatically from the sample's `chemical`: DMS uses slope `3.0`/intercept `-0.6` and NAI uses `2.2`/`-0.6`, chosen with `rf-jackknife` over public datasets; 2A3 uses `1`/`-0.4` ([Marinus et al. 2021](https://doi.org/10.1093/nar/gkaa1255)); any other or unspecified chemical falls back to `1.8`/`-0.6`. Set either flag explicitly to override, or calibrate optimal values from your own data with `rf-jackknife` (see below); jackknife values take priority over both the flags and the chemical-based defaults.
 
 For long transcripts, rf-fold can fold in a sliding window rather than the whole sequence at once. `--rffold_window` (default `1000`) sets the MFE folding window size and enables windowed folding; unset it (`null`) to fold the whole transcript. `--rffold_partition_window` (default `1000`) sets the partition-function window used for the Shannon entropy and dot-plot calculation, independently of MFE windowing, and `--rffold_vienna_max_bp_span` (default `600`) caps the maximum distance ViennaRNA allows between paired bases.
 
@@ -277,6 +264,19 @@ Once structures are folded, the pipeline draws reactivity-coloured 2D structure 
 The partition-function dot-plot (turned off with `--skip_rffold_dotplot`) records base-pairing probabilities across the whole structural ensemble. The pipeline converts these into base-pair (`.bp`) arc files and, together with the reactivity and Shannon-entropy profiles, exports them as genome-browser tracks; see [Genome-browser tracks](#genome-browser-tracks) for more information on this process. Each sample group's folded structures are also compiled with their rf-norm reactivities into RMDB-compatible **RDAT** files, recording the sequence, dot-bracket structure, reactivity values, and the parameters used to produce them.
 
 For the full list of available options see the [rf-fold documentation](https://rnaframework-docs.readthedocs.io/en/latest/rf-fold/). Any flag not exposed as a pipeline parameter can be passed directly via `ext.args` in a custom config.
+
+### QC gate
+
+The QC gate reports each check as PASS, WARN or FAIL in `pipeline_info/qc_gate/qc_gate_report.tsv` and the MultiQC report. With `--qc_gate warn` (the default) it only reports, `stop` ends the run at the first FAIL, and `off` skips the checks.
+
+These checks can FAIL:
+
+- **Post-trim FastQC** (read 1): a failed Basic Statistics, per-base or per-sequence quality, N content or Adapter Content module. Quality failures only at positions reached by under `--qc_fastqc_quality_min_reads_pct` (default `5`) % of reads warn instead.
+- **Mapped reads**: under `--qc_min_mapped_pct` (default `60`) % after deduplication. Viral genomes (under 1 MB, at most 12 records), and every reference with `--qc_gate_on_depth`, are checked on mean depth instead (`--qc_min_mean_depth`, default `100`).
+- **DMS signal** (DMS below pH 8 with an untreated control): A and C must carry more mutations than G and U, skipping sites mutated in over `--qc_max_untreated_site_rate` (default `0.1`) of untreated reads.
+- **Replicate correlation**: the lowest pairwise rf-correlate correlation in a sample group under `--qc_min_correlation` (default `0.5`).
+
+These checks only warn: untreated per-base mutation shares spread over more than `--qc_max_untreated_base_spread` (default `15`) points, treated alignments not mutated more often than untreated ones, and a treated mutation rate under `--qc_min_treated_mutation_rate` (off by default).
 
 ### Genome-browser tracks
 
