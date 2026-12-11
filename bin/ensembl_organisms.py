@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Author: Victoria Begley (begley@ebi.ac.uk)
+# Author: Victoria Begley (@Vicbeg)
 # License: MIT
 """Download files from the accession-keyed Ensembl FTP (ensemblorganisms) by genome pin, verifying md5sum.txt."""
 from __future__ import annotations
@@ -50,7 +50,7 @@ def pin_dir(base_url: str, pin: str, kind: str) -> str:
 
 
 def retry(action, what: str):
-    # the EBI FTP drops connections now and then: retry network errors and truncated or corrupt transfers, waiting longer each time
+    # retry network errors and truncated or corrupt transfers, waiting longer each time
     for attempt in range(1, ATTEMPTS + 1):
         try:
             return action()
@@ -62,7 +62,7 @@ def retry(action, what: str):
 
 
 def expected_md5(dir_url: str, filename: str, timeout: int = 60) -> str:
-    # md5sum.txt lines are "<md5>  <relative path>"; an unlisted file is an error, so a pinned download is never unverified
+    # md5 of a file listed in md5sum.txt ("<md5>  <relative path>"); an unlisted file is an error
     def read():
         with urllib.request.urlopen(f"{dir_url}md5sum.txt", timeout=timeout) as response:
             return response.read().decode("utf-8", errors="ignore")
@@ -74,7 +74,7 @@ def expected_md5(dir_url: str, filename: str, timeout: int = 60) -> str:
 
 
 class _HashingReader(io.RawIOBase):
-    # wraps a stream and hashes the bytes read, so the compressed download is checked while it is decompressed
+    # stream wrapper that hashes the compressed bytes as they are read
     def __init__(self, raw):
         self.raw, self.md5 = raw, hashlib.md5()
 

@@ -18,7 +18,7 @@ process GTF_CHECK_GENOME {
     task.ext.when == null || task.ext.when
 
     script:
-    // status FAIL when a GTF contig is missing from the genome or a feature runs past its contig end; the task itself succeeds so the report is published
+    // reports FAIL instead of failing the task, so the report is still published
     """
     check_gtf_genome.py \\
         --gtf "${gtf}" \\
