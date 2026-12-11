@@ -119,51 +119,14 @@ The `organism` value (per-sample column or `--organism`) is used to resolve and 
 
 For organisms not in Ensembl, the pipeline falls back to NCBI using pre-configured RefSeq accessions. The following are already built-in: Influenza A, SARS-CoV-2, Dengue virus, Zika virus, HIV-1, Rotavirus A, and Escherichia coli (K-12 MG1655). For any other organism, the pipeline will attempt an NCBI auto-search.
 
-For the organisms most used in chemical probing and other common model organisms, the genome and its annotation are pinned to one Ensembl genebuild (`conf/ensembl_genomes.config`), so every run with the same pipeline version downloads the same files. Pinned genomes come from the accession-keyed Ensembl FTP (`https://ftp.ebi.ac.uk/pub/ensemblorganisms`) and are checked against its `md5sum.txt`; a file that `md5sum.txt` does not list stops the run rather than downloading unchecked:
+The pipeline downloads a fixed genebuild for 32 common organisms, including human, mouse, zebrafish, budding yeast, _Arabidopsis_ and rice (listed in `conf/ensembl_genomes.config`), checked against Ensembl's `md5sum.txt`. Other eukaryotes come from the Ensembl release set by `--ensembl_release` (default `current`); a release number also turns the pins off. NCBI organisms use their pinned RefSeq accession, and the transcriptome route is not pinned. To keep any other reference fixed across runs, run the pipeline once and then reuse the local files published under `reference/` by passing them with `--fasta` and `--gtf`.
 
-| Organism                  | Assembly          | Pin (`<assembly accession>/<provider>/<genebuild>`) |
-| ------------------------- | ----------------- | --------------------------------------------------- |
-| Homo sapiens              | GRCh38.p14        | `GCA_000001405.29/ensembl/2026_04`                  |
-| Mus musculus              | GRCm39            | `GCA_000001635.9/ensembl/2026_04`                   |
-| Danio rerio               | GRCz11            | `GCA_000002035.4/ensembl/2018_04`                   |
-| Saccharomyces cerevisiae  | R64-1-1           | `GCA_000146045.2/community/2018_10`                 |
-| Arabidopsis thaliana      | TAIR10            | `GCA_000001735.1/community_araport11/2010_09`       |
-| Oryza sativa              | IRGSP-1.0         | `GCA_001433935.1/community_rapdb/2024_12`           |
-| Triticum turgidum         | Svevo.v1          | `GCA_900231445.1/community_cnr/2019_04`             |
-| Rattus norvegicus         | GRCr8             | `GCA_036323735.1/ensembl/2024_03`                   |
-| Gallus gallus             | GRCg7b            | `GCA_016699485.1/ensembl/2022_01`                   |
-| Xenopus tropicalis        | UCB_Xtro_10.0     | `GCA_000004195.4/ensembl/2021_02`                   |
-| Xenopus laevis            | v10.1             | `GCA_017654675.1/ensembl/2022_01`                   |
-| Sus scrofa                | Sscrofa11.1       | `GCA_000003025.6/ensembl/2022_02`                   |
-| Bos taurus                | ARS-UCD2.0        | `GCA_002263795.4/ensembl/2024_11`                   |
-| Macaca mulatta            | Mmul_10           | `GCA_003339765.3/ensembl/2019_12`                   |
-| Pan troglodytes           | Pan_tro_3.0       | `GCA_000001515.5/ensembl/2020_03`                   |
-| Canis lupus familiaris    | ROS_Cfam_1.0      | `GCA_014441545.1/ensembl/2020_10`                   |
-| Oryctolagus cuniculus     | OryCun2.0         | `GCA_000003625.1/ensembl/2019_05`                   |
-| Drosophila melanogaster   | BDGP6.46          | `GCA_000001215.4/flybase/2022_07`                   |
-| Caenorhabditis elegans    | WBcel235          | `GCA_000002985.3/wormbase/2014_10`                  |
-| Schizosaccharomyces pombe | ASM294v2          | `GCA_000002945.2/community/2015_11`                 |
-| Candida albicans          | ASM18296v3        | `GCA_000182965.3/community/2025_07`                 |
-| Neurospora crassa         | NC12              | `GCA_000182925.2/community/2014_01`                 |
-| Plasmodium falciparum     | GCA_000002765.3   | `GCA_000002765.3/community/2025_08`                 |
-| Dictyostelium discoideum  | dicty_2.7         | `GCA_000004695.1/genbank/2009_08`                   |
-| Zea mays                  | Zm-B73-NAM-5.0    | `GCA_902167145.1/community_cshl/2019_12`            |
-| Triticum aestivum         | IWGSC RefSeq v1.0 | `GCA_900519105.1/community_iwgsc/2018_04`           |
-| Hordeum vulgare           | MorexV3           | `GCA_904849725.1/community_ipk/2021_04`             |
-| Sorghum bicolor           | NCBIv3            | `GCA_000003195.3/community_jgi/2017_06`             |
-| Solanum lycopersicum      | SL4.0             | `GCA_000188115.5/community_sol/2025_06`             |
-| Glycine max               | v2.1              | `GCA_000004515.4/community_jgi/2018_08`             |
-| Physcomitrium patens      | Phypa_V3          | `GCA_000002425.2/community_jgi/2018_04`             |
-| Chlamydomonas reinhardtii | v5.5              | `GCA_000002595.3/genbank/2018_01`                   |
-
-Other eukaryotes are downloaded from the Ensembl release given by `--ensembl_release` (default `current`, so the newest release at the time of the run). Setting `--ensembl_release` to a release number turns the pins off and downloads every organism from that release. Viruses and bacteria use the RefSeq accessions listed above, which include the sequence version. The transcriptome route (`--transcriptome`) is not pinned, as the pinned genebuilds have no ncRNA FASTA. To use another assembly or genebuild for an organism, or to pin one that is not in the table, set `ensembl_genome_pin_overrides` in a `-params-file`, keyed by Ensembl species name. Only the organisms you list change; the others keep their built-in pins. Your pins apply even when `--ensembl_release` is a release number. Each genebuild's directory is listed on the accession-keyed FTP and in its `species.json`.
+To change or add a pin, set `ensembl_genome_pin_overrides` in a `-params-file`, keyed by Ensembl species name:
 
 ```yaml
 ensembl_genome_pin_overrides:
   danio_rerio: <assembly accession>/<provider>/<YYYY_MM>
 ```
-
-Before building the STAR index, each GTF is checked against its genome: every GTF contig must be in the FASTA and no feature may run past a contig's end. A GTF from another assembly, or with other contig names (for example a `chr` prefix on one side only), stops the run with the reason in `reference/<reference>.gtf_genome_check.tsv`. For a publication, pass the files published under `reference/` with `--fasta` and `--gtf` to fix the reference completely.
 
 Resolution order for each file type:
 
