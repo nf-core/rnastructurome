@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
-# Author: Victoria Begley (begley@ebi.ac.uk)
+# Author: Victoria Begley (@Vicbeg)
 # License: MIT
-# Per-base share of a treated sample's rf-count mutations, skipping sites its untreated control already mutates.
-# Modified bases (tRNA m1G37, m2,2G26) and SNPs mutate in both samples and would otherwise swamp the DMS A/C signal.
+# Per-base share of a treated sample's rf-count mutations, skipping sites its untreated control also mutates.
 import argparse
 import os
 import struct
