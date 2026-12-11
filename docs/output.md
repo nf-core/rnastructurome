@@ -21,7 +21,6 @@ All paths are relative to the top-level output directory specified with `--outdi
 │   ├── *.sorted.fa                   (Ensembl download only)
 │   ├── *.annotation.gtf.gz           (Ensembl download only)
 │   ├── *.transcripts.fa              (genome route, count_genome=false: transcript FASTA for browser viewing)
-│   ├── *.gtf_genome_check.tsv        (genome route)
 │   ├── ensembl_fasta_source_url.txt
 │   └── ensembl_gtf_source_url.txt
 ├── count/
@@ -85,7 +84,6 @@ FastQC is run twice per sample and both reports are published to `fastqc/`: once
 - `reference/`
   - `ensembl_fasta_source_url.txt`: URL of the FASTA file downloaded from Ensembl, for provenance.
   - `ensembl_gtf_source_url.txt`: URL of the GTF file downloaded from Ensembl, for provenance.
-  - `<reference>.gtf_genome_check.tsv`: Genome route only. Result of checking the GTF against the genome FASTA, with columns `reference`, `status` (`PASS` or `FAIL`) and `detail`: the number of GTF and genome contigs, GTF contigs missing from the genome, and contigs with features past their end. A failed check stops the run before the STAR index is built.
   - `<organism>.sorted.fa`: Chromosome-sorted reference FASTA, ready for reuse in subsequent runs via `--fasta`.
   - `<organism>.annotation.gtf.gz`: Ensembl gene annotation GTF, ready for reuse via `--gtf`.
   - `<reference>.transcripts.fa`: Genome route with the default `count_genome = false` only. Transcript sequences extracted from the genome FASTA and GTF (via `gffread`), matching the transcript IDs used in the count/norm/fold outputs. Load this as the reference in a genome browser to view the transcript-coordinate tracks (see below).

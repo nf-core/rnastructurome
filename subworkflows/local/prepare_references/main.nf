@@ -11,7 +11,6 @@ include { FASTA_SANITIZE as FASTA_SANITIZE_LOCAL   } from '../../../modules/loca
 include { FASTA_SANITIZE as FASTA_SANITIZE_ENSEMBL } from '../../../modules/local/fasta/sanitize/main'
 include { FASTA_SANITIZE as FASTA_SANITIZE_NCBI    } from '../../../modules/local/fasta/sanitize/main'
 include { GTF_SANITIZE          } from '../../../modules/local/gtf/sanitize/main'
-include { GTF_CHECK_GENOME      } from '../../../modules/local/gtf/check_genome/main'
 include { FASTA_SORT as FASTA_SORT_LOCAL   } from '../../../modules/local/fasta/sort/main'
 include { FASTA_SORT as FASTA_SORT_ENSEMBL } from '../../../modules/local/fasta/sort/main'
 include { FASTA_SORT as FASTA_SORT_NCBI    } from '../../../modules/local/fasta/sort/main'
@@ -338,24 +337,10 @@ workflow PREPARE_REFERENCES {
     def ch_bowtie2_index_map = channel.value([:])
 
     if (!transcriptome) {
-        // A GTF that does not fit the genome would misplace every record, so a failed check stops the run before STAR
-        GTF_CHECK_GENOME(
-            ch_reference_genome_fasta_keyed
-                .join(ch_reference_gtf_keyed)
-                .map { _key, fasta_tuple, gtf_tuple -> [ gtf_tuple[0], gtf_tuple[1], fasta_tuple[1] ] }
-        )
-        def ch_gtf_checked_keyed = GTF_CHECK_GENOME.out.report.map { meta, report, status ->
-            if (status != 'PASS') {
-                error("GTF does not fit the genome for reference '${meta.id}': ${report.readLines().last().tokenize('\t').last()} Report: ${params.outdir}/reference/${meta.id}.gtf_genome_check.tsv")
-            }
-            [ meta.id.toString(), true ]
-        }
-
-        // One STAR index per reference from its genome FASTA and GTF, after the GTF check
+        // One STAR index per reference from its genome FASTA and GTF
         def ch_star_build = ch_reference_genome_fasta_keyed
             .join(ch_reference_gtf_keyed, remainder: true)
-            .join(ch_gtf_checked_keyed, remainder: true)
-            .map { key, fasta_tuple, gtf_tuple, _checked ->
+            .map { key, fasta_tuple, gtf_tuple ->
                 def fasta_meta = fasta_tuple[0]
                 def fasta      = fasta_tuple[1]
                 def gtf_meta   = gtf_tuple ? gtf_tuple[0] : [id: "${key}_gtf"]
