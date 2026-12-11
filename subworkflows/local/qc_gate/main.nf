@@ -30,7 +30,7 @@ workflow QC_GATE {
 
     main:
 
-    // FastQC modules that pass on healthy chemical-probing reads; Per tile sequence quality flags the flowcell, so it only warns
+    // FastQC modules that pass on healthy chemical-probing reads; Per tile sequence quality only warns
     def fastqcStopModules = [
         'Basic Statistics', 'Per base sequence quality',
         'Per sequence quality scores', 'Per base N content', 'Adapter Content'
@@ -129,7 +129,7 @@ workflow QC_GATE {
             rows
         }
 
-    // DMS below pH 8 modifies A and C, so their share of treated mutations must exceed G and U once untreated-mutated sites are skipped
+    // DMS below pH 8 modifies A and C, so they must carry more treated mutations than G and U
     def ch_rc_by_group = ch_rfcount_rc
         .filter { meta, _rc -> meta.sample_group && meta.replicate }
         .map { meta, rc -> [ "${meta.sample_group}_${meta.replicate}".toString(), (meta.condition ?: 'treated').toString().toLowerCase(), meta, rc ] }

@@ -506,7 +506,7 @@ def parseFlagstatMappedReads(flagstatFile) {
     (mappedLine.tokenize()[0]) as long
 }
 
-// A FASTA under 1 MB with at most 12 records is a viral genome, checked on read depth as mapped % there reflects host RNA in the library
+// A FASTA under 1 MB with at most 12 records is a viral genome, checked on read depth instead of mapped %
 def isSmallReference(meta, refMap) {
     def fasta = refMap[resolveReferenceKey(meta)][1]
     fasta.size() < 1_000_000 && fasta.readLines().count { line -> line.startsWith('>') } <= 12
@@ -573,7 +573,7 @@ def parseFastqcSummary(zipFile, List<String> allowlist, minQualityFailReadsPct =
             }
         }
     }
-    // A per-base quality FAIL carried only by a sparse tail of long reads (pre-trimmed, variable-length uploads) is dropped
+    // A per-base quality FAIL carried only by a sparse tail of long reads is dropped
     if (minQualityFailReadsPct > 0 && fails.contains('Per base sequence quality') && fastqcQualityFailReadsPct(zip) < minQualityFailReadsPct) {
         fails.remove('Per base sequence quality')
     }

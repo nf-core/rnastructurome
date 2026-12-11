@@ -591,8 +591,7 @@ nextflow_function {
             }
         }
         then {
-            // FAIL + allowlisted -> kept; WARN -> ignored; FAIL but not allowlisted (duplication) -> ignored;
-            // "Per tile sequence quality" is allowlisted but absent from summary.txt -> ignored, not a failure.
+            // Only a FAIL on an allowlisted module counts; WARN, other modules and absent modules are ignored
             assert function.success
             assert function.result == [ 'Per base sequence quality' ]
         }
