@@ -1,21 +1,116 @@
 #!/usr/bin/env python3
 # Author: Victoria Begley (@Vicbeg)
 # License: MIT
-"""Download soft-masked genome FASTA from Ensembl FTP for one species."""
+"""Download soft-masked genome FASTA from Ensembl FTP for one species; also the pinned-download helpers ensembl_gtf.py imports."""
 from __future__ import annotations
 
 import argparse
 import gzip
+import hashlib
 import io
+import re
 import shutil
 import sys
+import time
 import urllib.error
 import urllib.request
-import os
-import re
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import ensembl_organisms  # noqa: E402
+# Pinned downloads from the accession-keyed Ensembl FTP (ensemblorganisms), verified against md5sum.txt
+ORGANISMS_BASE_URL = "https://ftp.ebi.ac.uk/pub/ensemblorganisms"
+ATTEMPTS, BACKOFF = 4, 10
+PIN_RE = re.compile(r"^(GC[AF])_(\d{9})\.(\d+)/([A-Za-z0-9_]+)/(\d{4}_\d{2})$")
+
+
+class PinError(ValueError):
+    pass
+
+
+class ChecksumError(RuntimeError):
+    pass
+
+
+def parse_pin(pin: str) -> tuple[str, str, str]:
+    # "GCA_000001405.29/ensembl/2026_04" -> (accession, provider, genebuild)
+    m = PIN_RE.match(pin.strip())
+    if not m:
+        raise PinError(f"genome pin '{pin}' is not <GCA|GCF>_<9 digits>.<version>/<provider>/<YYYY_MM>")
+    prefix, digits, version, provider, genebuild = m.groups()
+    return f"{prefix}_{digits}.{version}", provider, genebuild
+
+
+def accession_path(accession: str) -> str:
+    # GCA_000001405.29 -> GCA/000/001/405/29, the directory layout of the accession-keyed FTP
+    prefix, rest = accession.split("_", 1)
+    digits, version = rest.split(".")
+    return "/".join([prefix, digits[0:3], digits[3:6], digits[6:9], version])
+
+
+def pin_dir(base_url: str, pin: str, kind: str) -> str:
+    # kind is "genome" (sequence) or "geneset" (annotation) under the pinned genebuild
+    accession, provider, genebuild = parse_pin(pin)
+    return f"{base_url.rstrip('/')}/{accession_path(accession)}/{provider}/{genebuild}/{kind}/"
+
+
+def retry(action, what: str):
+    # retry network errors and truncated or corrupt transfers, waiting longer each time
+    for attempt in range(1, ATTEMPTS + 1):
+        try:
+            return action()
+        except (urllib.error.URLError, OSError, EOFError, ChecksumError) as err:
+            if isinstance(err, urllib.error.HTTPError) and err.code == 404 or attempt == ATTEMPTS:
+                raise
+            print(f"[ensemblorganisms] {what}: {err}; retrying ({attempt}/{ATTEMPTS - 1})", file=sys.stderr)
+            time.sleep(BACKOFF * 2 ** (attempt - 1))
+
+
+def expected_md5(dir_url: str, filename: str, timeout: int = 60) -> str:
+    # md5 of a file listed in md5sum.txt ("<md5>  <relative path>"); an unlisted file is an error
+    def read():
+        with urllib.request.urlopen(f"{dir_url}md5sum.txt", timeout=timeout) as response:
+            return response.read().decode("utf-8", errors="ignore")
+    for line in retry(read, f"{dir_url}md5sum.txt").splitlines():
+        parts = line.split()
+        if len(parts) == 2 and parts[1] == filename:
+            return parts[0].lower()
+    raise ChecksumError(f"{filename} is not listed in {dir_url}md5sum.txt, so the pinned download cannot be verified; check the pin, or pass --fasta and --gtf")
+
+
+class _HashingReader(io.RawIOBase):
+    # stream wrapper that hashes the compressed bytes as they are read
+    def __init__(self, raw):
+        self.raw, self.md5 = raw, hashlib.md5()
+
+    def readable(self):
+        return True
+
+    def readinto(self, buffer):
+        data = self.raw.read(len(buffer))
+        self.md5.update(data)
+        buffer[:len(data)] = data
+        return len(data)
+
+
+def download_verified(url: str, output: str, md5: str, decompress: bool, timeout: int = 600) -> str:
+    # streams url to output (gunzipped when decompress), checks the md5 of the downloaded bytes, returns it
+    return retry(lambda: _download_once(url, output, md5, decompress, timeout), url)
+
+
+def _download_once(url: str, output: str, md5: str, decompress: bool, timeout: int) -> str:
+    with urllib.request.urlopen(url, timeout=timeout) as response:
+        reader = _HashingReader(response)
+        with open(output, "wb") as out:
+            if decompress:
+                with gzip.GzipFile(fileobj=io.BufferedReader(reader, buffer_size=1024 * 1024)) as gz_in:
+                    shutil.copyfileobj(gz_in, out, length=1024 * 1024)
+            else:
+                shutil.copyfileobj(io.BufferedReader(reader, buffer_size=1024 * 1024), out, length=1024 * 1024)
+        # drain anything gzip left unread so the checksum covers the whole file
+        while reader.read(1024 * 1024):
+            pass
+    got = reader.md5.hexdigest()
+    if got != md5:
+        raise ChecksumError(f"md5 mismatch for {url}: expected {md5}, got {got}")
+    return got
 
 
 class EnsemblSpeciesNotFound(Exception):
@@ -53,7 +148,7 @@ def parse_args() -> argparse.Namespace:
                              "process exits 0 and a fallback is triggered by the pipeline.")
     parser.add_argument("--base-url-override", default=None, help=argparse.SUPPRESS)
     parser.add_argument("--pin", default="", help="Genome pin <accession>/<provider>/<genebuild> on the accession-keyed Ensembl FTP; skips species lookup")
-    parser.add_argument("--organisms-base-url", default=ensembl_organisms.DEFAULT_BASE_URL, help="Base URL of the accession-keyed Ensembl FTP")
+    parser.add_argument("--organisms-base-url", default=ORGANISMS_BASE_URL, help="Base URL of the accession-keyed Ensembl FTP")
     return parser.parse_args()
 
 
@@ -164,10 +259,10 @@ def _find_species_genome(base_url: str, release: str, species: str) -> tuple[str
 
 def download_pinned(args: argparse.Namespace) -> int:
     # pinned genome: softmasked FASTA of exactly that accession and genebuild, md5-checked against md5sum.txt
-    dir_url = ensembl_organisms.pin_dir(args.organisms_base_url, args.pin, "genome")
+    dir_url = pin_dir(args.organisms_base_url, args.pin, "genome")
     url = f"{dir_url}softmasked.fa.bgz"
-    md5 = ensembl_organisms.expected_md5(dir_url, "softmasked.fa.bgz")
-    got = ensembl_organisms.download_verified(url, args.output, md5, decompress=True)
+    md5 = expected_md5(dir_url, "softmasked.fa.bgz")
+    got = download_verified(url, args.output, md5, decompress=True)
     print(f"[ENSEMBL_GENOME] Pinned genome {args.pin}: {url} (md5 {got})", file=sys.stderr)
     with open(args.source_url, "w", encoding="utf-8") as fh:
         fh.write(f"{url}\n")

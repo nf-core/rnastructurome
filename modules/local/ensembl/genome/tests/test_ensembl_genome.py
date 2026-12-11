@@ -193,7 +193,7 @@ def test_find_species_genome_collection_fallback():
 
 _ORGS_FIXTURE = Path(__file__).resolve().parent / "fixtures" / "ensemblorganisms"
 _PIN = "GCA_000001405.29/ensembl/2026_04"
-eo = sys.modules["ensembl_organisms"]
+eo = eg
 
 
 def test_parse_pin_splits_accession_provider_genebuild():
