@@ -88,7 +88,7 @@
                 },
                 "ensembl_organisms_base_url": {
                     "type": "string",
-                    "description": "Base URL of the accession-keyed Ensembl FTP that pinned genomes are downloaded from.",
+                    "description": "Base URL of the accession-keyed Ensembl FTP that pinned references are downloaded from.",
                     "default": "https://ftp.ebi.ac.uk/pub/ensemblorganisms",
                     "hidden": true
                 },
