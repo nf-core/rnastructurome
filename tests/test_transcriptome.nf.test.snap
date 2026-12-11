@@ -229,9 +229,9 @@
                 "HEK293T_untreated_r1.rfcount.log:md5,461d7de8890db72f9470d7aeb3fe4f97",
                 "index.rci:md5,460e0705d1cd68aae19734d33b9afaba",
                 "rfcount_summary_all_samples.tsv:md5,1f9b24d677843af9af977126a8c3d2b3",
-                "HEK293T_treated_r1.cutadapt.log:md5,e7e435aaadc95e2785163577052c92d2",
+                "HEK293T_treated_r1.cutadapt.log:md5,997a4b4a627c588fffbbd90d90bead33",
                 "HEK293T_treated_r1.trim.fastq.gz:md5,4ddfcb89ab2a4d3f23444a42cabdd77f",
-                "HEK293T_untreated_r1.cutadapt.log:md5,4856eb413f38d6d5e1fefad1eef7896f",
+                "HEK293T_untreated_r1.cutadapt.log:md5,6fdf374cdfc9159230fe8162b4a1cec0",
                 "HEK293T_untreated_r1.trim.fastq.gz:md5,fe65d456b2621d98fb8f4e81a2cb4e90",
                 "HEK293T.rfstructextract.log:md5,235da3a9ff9d935968ea0c4e7ebe5740",
                 "ENST00000389680.2.dp:md5,b8548226b7f9374b7e2b2ca12988d17f",
@@ -255,10 +255,10 @@
                 "qc_gate_report.tsv:md5,35ba024bf349ac0d23162cd5e8549107",
                 "HEK293T_treated_r1.flagstat:md5,dde964b625e668271a6435c73e7a3b0a",
                 "HEK293T_treated_r1.idxstats:md5,a2347c862450eab5f59f843f79f715d3",
-                "HEK293T_treated_r1.stats:md5,4d584d3e15077f884a9dec1980c2b0ae",
+                "HEK293T_treated_r1.stats:md5,3be8b49ed546c3fdc03d6249522e6c4c",
                 "HEK293T_untreated_r1.flagstat:md5,15109df4fd1140928d3af5aa225218e7",
                 "HEK293T_untreated_r1.idxstats:md5,0b2b84c48f9b0cf7cb014eca98ddd2e6",
-                "HEK293T_untreated_r1.stats:md5,cb0bd4e06f296b34f9b871a6c39c4072"
+                "HEK293T_untreated_r1.stats:md5,e3116af0ab3f39c4fcadaef71f94329d"
             ]
         ],
         "timestamp": "2026-12-08T13:33:42.009525",

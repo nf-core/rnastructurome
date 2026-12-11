@@ -47,7 +47,7 @@
                     "rnaframework": "2.9.9"
                 },
                 "RNAFRAMEWORK_RFEVAL": {
-                    "python": "3.13.16",
+                    "python": "3.13.18",
                     "rnaframework": "2.9.9"
                 },
                 "RNAFRAMEWORK_RFFOLD": {
@@ -209,7 +209,7 @@
                 "E_coli_DH5a_treated.rfcount.log:md5,e2439977c1b264f7c9dc23885a116805",
                 "index.rci:md5,1c410562ce87d72af1c379df9459969b",
                 "rfcount_summary_all_samples.tsv:md5,c64db30555d6e1ca3c0e50038dab4ab2",
-                "E_coli_DH5a_treated.cutadapt.log:md5,f856e0a5d37a470c2694cb08505167e1",
+                "E_coli_DH5a_treated.cutadapt.log:md5,4dc73aff566b54b3a0276302500af22e",
                 "E_coli_DH5a_treated.trim.fastq.gz:md5,bd761dafb8f462f729a8429a4a305889",
                 "E_coli_DH5a_1_rfeval.metrics.tsv:md5,5562289b2dfee31d2012f23f8811d183",
                 "rfeval.log:md5,4269f89fb697cfb64a4135b40e3e7243",
@@ -231,7 +231,7 @@
                 "qc_gate_report.tsv:md5,f34f3dc561d206481c6a7b842782c285",
                 "E_coli_DH5a_treated.flagstat:md5,3ae0d61d9a97aec743936fa246db76db",
                 "E_coli_DH5a_treated.idxstats:md5,f88021e124e67ac7bfc304e3d1030313",
-                "E_coli_DH5a_treated.stats:md5,d8a11c6fbd7f5446f3376a08cc917e1e"
+                "E_coli_DH5a_treated.stats:md5,2d7c0311e82e80bdbe53641ae6ed6922"
             ]
         ],
         "timestamp": "2026-12-08T13:32:15.845336",
