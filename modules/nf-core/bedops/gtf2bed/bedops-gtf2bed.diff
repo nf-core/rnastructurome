@@ -4,7 +4,7 @@ Changes in component 'nf-core/bedops/gtf2bed'
 Changes in 'bedops/gtf2bed/main.nf':
 --- modules/nf-core/bedops/gtf2bed/main.nf
 +++ modules/nf-core/bedops/gtf2bed/main.nf
-@@ -22,8 +22,7 @@
+@@ -25,8 +25,7 @@
      def prefix = task.ext.prefix ?: "${gtf.baseName}"
  
      """
@@ -17,4 +17,6 @@ Changes in 'bedops/gtf2bed/main.nf':
 
 'modules/nf-core/bedops/gtf2bed/tests/main.nf.test.snap' is unchanged
 'modules/nf-core/bedops/gtf2bed/tests/main.nf.test' is unchanged
+'modules/nf-core/bedops/gtf2bed/.conda-lock/linux_amd64-bd-1f31d470625cb9a3_1.txt' is unchanged
+'modules/nf-core/bedops/gtf2bed/.conda-lock/linux_arm64-bd-ea225be56e6ef0cc_1.txt' is unchanged
 ************************************************************

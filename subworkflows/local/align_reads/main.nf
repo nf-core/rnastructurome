@@ -151,7 +151,8 @@ workflow ALIGN_READS {
             false
         )
         SAMTOOLS_FIXMATE (
-            SAMTOOLS_SORT_NAME.out.bam
+            SAMTOOLS_SORT_NAME.out.bam,
+            [ [:], [], [] ]
         )
         ch_mapped_bam = ch_rtstop_aligned_bam.mix(SAMTOOLS_FIXMATE.out.bam)
     }

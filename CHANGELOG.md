@@ -68,10 +68,16 @@ Boolean options that were on by default are renamed so that every boolean defaul
 
 - RNA Framework 2.9.8 to 2.9.9, which fixes the `rf-normfactor` and `rf-jackknife` bugs above; it also fixes `rf-correlate` with sample labels containing `:` and `rf-count -om` not converting U to T.
 - The RNA Framework containers and conda environments pin ViennaRNA 2.7.2, the version the `rf-fold` DMS and NAI defaults were calibrated with; without the pin RNA Framework 2.9.9 resolves ViennaRNA 2.8.0, which changes `rf-jackknife` results.
+- nf-core modules updated: samtools and htslib 1.23.1 to 1.25 (`samtools/coverage` from 1.24), bowtie2 2.5.4 to 2.5.5 with samtools 1.24 in its container, FastQC 0.12.1 to 0.13.0 and gffread 0.12.7 to 0.12.9.
 
-| software      | previously | now   |
-| ------------- | ---------- | ----- |
-| RNA Framework | 2.9.8      | 2.9.9 |
+| software      | previously | now    |
+| ------------- | ---------- | ------ |
+| RNA Framework | 2.9.8      | 2.9.9  |
+| samtools      | 1.23.1     | 1.25   |
+| htslib        | 1.23.1     | 1.25   |
+| bowtie2       | 2.5.4      | 2.5.5  |
+| FastQC        | 0.12.1     | 0.13.0 |
+| gffread       | 0.12.7     | 0.12.9 |
 
 ### `Deprecated`
 
