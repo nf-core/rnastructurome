@@ -44,7 +44,7 @@ process RNAFRAMEWORK_RFCOUNT {
 
     set -o pipefail
     set +e
-    # -p runs the per-transcript BAM splits (paired-end --sort-by-read-name) in parallel; with -p 1 they ran one at a time
+    # -p runs the per-transcript BAM splits in parallel
     rf-count \\
         -p ${task.cpus} \\
         -wt 1 \\

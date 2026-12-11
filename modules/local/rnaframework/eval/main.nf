@@ -71,8 +71,7 @@ process RNAFRAMEWORK_RFEVAL {
 
     ${window_cmd}
 
-    # no reference structure lies on this sample's profiles (e.g. its only scored segments fell below coverage): report zero structures
-    # if/else rather than exit 0, which would skip the eval() version capture Nextflow appends to this script
+    # no reference structure on this sample's profiles: report zero structures, via if/else as exit 0 would skip the version capture
     if ${windows ? "! ls ${prefix}_rfeval_windows/*.xml > /dev/null 2>&1" : 'false'}; then
         mkdir -p ${prefix}_rfeval
         printf 'structure\\tcoeff_unpaired\\tdsci\\tauroc\\n' > ${prefix}_rfeval/${prefix}_rfeval.metrics.tsv

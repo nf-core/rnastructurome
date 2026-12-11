@@ -61,7 +61,7 @@ process RNAFRAMEWORK_RFNORMFACTOR {
     # across all samples" when no base meets -mc across every sample). Cross-experiment normalisation
     # is auto-enabled, so a shortfall must NOT break the run — capture the status, warn, and emit no
     # factor file. The subworkflow then leaves rf-norm to normalise this reference per-sample.
-    # No transcript covered in every sample (e.g. each sample probed one segment alone) is the same shortfall.
+    # No transcript covered in every sample is the same shortfall.
     set +e
     if [[ "\${align_status}" -eq 0 ]]; then
         rf-normfactor \\

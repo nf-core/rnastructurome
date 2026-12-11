@@ -33,8 +33,7 @@ workflow QUANTIFY_REACTIVITY {
     def ch_rfcount_summary   = channel.empty()
     def ch_rfcount_plots     = channel.empty()
 
-    // Annotate each BAM with its strandedness: RSeQC's per-sample call unless --rfcount_strandedness is set explicitly.
-    // remainder: true keeps samples whose reference has no BED (inferred = null). Used by both genome-route branches below.
+    // Annotate each BAM with its strandedness; remainder: true keeps samples whose reference has no BED
     def ch_stranded_meta_by_id = ch_strandedness_by_id
 
     if (!transcriptome && params.count_genome) {
@@ -107,8 +106,7 @@ workflow QUANTIFY_REACTIVITY {
                 [ withStrandedness(meta, strandedness), bam, bai ]
             }
 
-        // STAR projects each read onto every overlapping transcript, either strand, and rf-count -m keeps reverse alignments.
-        // So a MaP read also lands, complemented, on antisense transcripts: keep only sense-oriented alignments.
+        // STAR also projects MaP reads onto antisense transcripts, so keep only sense-oriented alignments
         def ch_strand_branches = ch_transcript_bam_stranded.branch { meta, _bam, _bai ->
             filter:   (meta.principle ?: '').toLowerCase() == 'map' && strandFilterExpression(meta.strandedness)
             passthru: true

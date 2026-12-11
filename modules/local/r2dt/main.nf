@@ -91,7 +91,7 @@ process R2DT {
         --out-dir       ${prefix}_r2dt \\
         2>&1 | tee -a ${prefix}_r2dt.log
 
-    # Keep R2DT's RNA 2D JSON layout next to each coloured SVG (for RNAcanvas, RNAvigate), named as r2dt_colour_svg.py names the SVG
+    # Keep R2DT's RNA 2D JSON layout next to each coloured SVG, under the same name
     for _j in r2dt_raw/results/json/*.colored.json; do
         [[ -f "\$_j" ]] || continue
         _base=\$(basename "\$_j" .colored.json)
