@@ -54,7 +54,7 @@ process RNAFRAMEWORK_RFCORRELATE {
         done
         # Batched ln via xargs: forking per XML takes hours at whole-transcriptome counts
         if [[ \${#targets[@]} -gt 0 ]]; then
-            printf '%s\\0' "\${targets[@]}" | xargs -0 ln -sf -t "\${repdir}" --
+            printf '%s\\0' "\${targets[@]}" | xargs -0 sh -c '[ \$# -eq 0 ] || ln -sf -- "\$@" "\$0"' "\${repdir}"
         fi
         corr_args+=( "\${labels[k]}:\${repdir}/" )
     done

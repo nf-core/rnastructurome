@@ -65,7 +65,7 @@ process RNAFRAMEWORK_RFFOLD {
         done
         # Batched ln via xargs: forking per XML takes hours at whole-transcriptome counts
         if [[ \${#targets[@]} -gt 0 ]]; then
-            printf '%s\\0' "\${targets[@]}" | xargs -0 ln -sf -t "\${expdir}" --
+            printf '%s\\0' "\${targets[@]}" | xargs -0 sh -c '[ \$# -eq 0 ] || ln -sf -- "\$@" "\$0"' "\${expdir}"
         fi
     done
 
@@ -86,7 +86,7 @@ process RNAFRAMEWORK_RFFOLD {
             comm -12 "\${_intersect}" "\${_this}" >| "\${_intersect}.new" && mv "\${_intersect}.new" "\${_intersect}"
         fi
     done
-    sed "s#^#\${PWD}/experiment1/#" "\${_intersect}" | tr '\\n' '\\0' | xargs -0 -r ln -sf -t expected_xml --
+    sed "s#^#\${PWD}/experiment1/#" "\${_intersect}" | tr '\\n' '\\0' | xargs -0 sh -c '[ \$# -eq 0 ] || ln -sf -- "\$@" "\$0"' expected_xml
     rm -f "\${_intersect}" "\${_this}"
 
     log_tmp=\$(mktemp "${prefix}_fold.XXXXXX.log")
