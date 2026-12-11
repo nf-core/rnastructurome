@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-# Author: Victoria Begley (begley@ebi.ac.uk)
+# Author: Victoria Begley (@Vicbeg)
 # License: MIT
 """Merge rf-eval metrics with its rotation baseline into one publishable table.
 

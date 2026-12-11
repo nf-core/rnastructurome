@@ -73,7 +73,7 @@ output_path = Path(f"{prefix}.merged.wig")
 if len(wig_files) == 1:
     output_path.write_bytes(wig_files[0].read_bytes())
 else:
-    # Holding every replicate genome-wide in memory was OOM-killed at 96 GB on 6 human replicates.
+    # One chromosome at a time, as holding every replicate genome-wide runs out of memory.
     indexes = [(f, index_blocks(f)) for f in wig_files]
     all_chroms = set().union(*(blocks.keys() for _, blocks in indexes))
     with output_path.open("w") as fh:

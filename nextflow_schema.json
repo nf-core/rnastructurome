@@ -83,8 +83,32 @@
                 },
                 "ensembl_release": {
                     "type": "string",
-                    "description": "Ensembl release for transcript FASTA auto-resolution (`current`, `latest`, or release number like `114`).",
+                    "description": "Ensembl release for genome, annotation and transcript FASTA auto-resolution (`current`, `latest`, or a release number like `114`). With `current`, organisms with a built-in pin use their pinned genebuild instead; a release number turns the built-in pins off.",
                     "default": "current"
+                },
+                "ensembl_organisms_base_url": {
+                    "type": "string",
+                    "description": "Base URL of the accession-keyed Ensembl FTP that pinned genomes are downloaded from.",
+                    "default": "https://ftp.ebi.ac.uk/pub/ensemblorganisms",
+                    "hidden": true
+                },
+                "ensembl_genome_pins": {
+                    "type": "object",
+                    "description": "Map from Ensembl species name to a pinned genebuild (`<assembly accession>/<provider>/<YYYY_MM>`) on the accession-keyed Ensembl FTP; defaults in `conf/ensembl_genomes.config`.",
+                    "hidden": true,
+                    "additionalProperties": {
+                        "type": "string",
+                        "pattern": "^GC[AF]_\\d{9}\\.\\d+/[A-Za-z0-9_]+/\\d{4}_\\d{2}$"
+                    }
+                },
+                "ensembl_genome_pin_overrides": {
+                    "type": "object",
+                    "description": "Pin chosen organisms to another genebuild, keyed by Ensembl species name (`<assembly accession>/<provider>/<YYYY_MM>`). Merged over the built-in pins, so only the organisms given change; applies whatever `--ensembl_release` is. Set it in a `-params-file`.",
+                    "fa_icon": "fas fa-thumbtack",
+                    "additionalProperties": {
+                        "type": "string",
+                        "pattern": "^GC[AF]_\\d{9}\\.\\d+/[A-Za-z0-9_]+/\\d{4}_\\d{2}$"
+                    }
                 },
                 "ensembl_species_map": {
                     "type": "object",
@@ -952,6 +976,75 @@
                 }
             }
         },
+        "qc_gate_options": {
+            "title": "QC gate options",
+            "type": "object",
+            "fa_icon": "fas fa-traffic-light",
+            "description": "Checks on reads, alignments, reactivity signal and replicate agreement, reported as PASS, WARN or FAIL.",
+            "properties": {
+                "qc_gate": {
+                    "type": "string",
+                    "default": "warn",
+                    "enum": ["off", "warn", "stop"],
+                    "description": "Run the QC gate and report each check (`warn`), also stop the run at the first failing check (`stop`), or skip the checks (`off`).",
+                    "help_text": "Results are written to `pipeline_info/qc_gate/qc_gate_report.tsv` and a MultiQC table. Checks marked FAIL stop the run under `stop`: post-trim FastQC, mapped reads (or mean depth), the DMS A+C signal and replicate correlation. The other checks only warn.",
+                    "fa_icon": "fas fa-traffic-light"
+                },
+                "qc_fastqc_quality_min_reads_pct": {
+                    "type": "number",
+                    "default": 5.0,
+                    "minimum": 0,
+                    "maximum": 100,
+                    "description": "A post-trim FastQC per-base quality FAIL only counts if at least this % of reads reach its first failing position; otherwise it warns."
+                },
+                "qc_min_mapped_pct": {
+                    "type": "number",
+                    "default": 60.0,
+                    "minimum": 0,
+                    "maximum": 100,
+                    "description": "Minimum % of reads mapped per sample (samtools flagstat, after deduplication)."
+                },
+                "qc_min_mean_depth": {
+                    "type": "number",
+                    "default": 100,
+                    "minimum": 0,
+                    "description": "Minimum mean read depth over the reference, checked instead of mapped % for viral genomes (under 1 MB, at most 12 records) and with `--qc_gate_on_depth`."
+                },
+                "qc_gate_on_depth": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Check mean read depth instead of mapped % on every reference, for references that hold only part of the library (for example ncRNA-only transcriptomes)."
+                },
+                "qc_min_correlation": {
+                    "type": "number",
+                    "default": 0.5,
+                    "minimum": -1,
+                    "maximum": 1,
+                    "description": "Minimum pairwise replicate reactivity correlation (rf-correlate, Pearson and Spearman) per sample group."
+                },
+                "qc_max_untreated_base_spread": {
+                    "type": "number",
+                    "default": 15.0,
+                    "minimum": 0,
+                    "maximum": 100,
+                    "description": "Largest spread, in percentage points, of the untreated sample's per-base mutation shares before the check warns."
+                },
+                "qc_min_treated_mutation_rate": {
+                    "type": "number",
+                    "default": 0,
+                    "minimum": 0,
+                    "maximum": 100,
+                    "description": "Minimum % of treated alignments with a mutation (MaP) before the check warns; 0 turns this check off."
+                },
+                "qc_max_untreated_site_rate": {
+                    "type": "number",
+                    "default": 0.1,
+                    "minimum": 0,
+                    "maximum": 1,
+                    "description": "The DMS signal check skips sites mutated in more than this fraction of untreated reads (modified bases, SNPs)."
+                }
+            }
+        },
         "institutional_config_options": {
             "title": "Institutional config options",
             "type": "object",
@@ -1155,6 +1248,9 @@
         },
         {
             "$ref": "#/$defs/rnaframework_options"
+        },
+        {
+            "$ref": "#/$defs/qc_gate_options"
         },
         {
             "$ref": "#/$defs/institutional_config_options"

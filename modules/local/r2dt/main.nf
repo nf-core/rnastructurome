@@ -88,16 +88,9 @@ process R2DT {
     r2dt_colour_svg.py \\
         --svg-dir       r2dt_raw/results/svg \\
         --xml-search-dir . \\
+        --json-dir      r2dt_raw/results/json \\
         --out-dir       ${prefix}_r2dt \\
         2>&1 | tee -a ${prefix}_r2dt.log
-
-    # Keep R2DT's RNA 2D JSON layout next to each coloured SVG (for RNAcanvas, RNAvigate), named as r2dt_colour_svg.py names the SVG
-    for _j in r2dt_raw/results/json/*.colored.json; do
-        [[ -f "\$_j" ]] || continue
-        _base=\$(basename "\$_j" .colored.json)
-        _tid=\${_base%%-*}
-        if [[ -f "${prefix}_r2dt/\${_tid}.svg" ]]; then cp "\$_j" "${prefix}_r2dt/\${_tid}.json"; fi
-    done
 
     # Write the list of transcript IDs coloured, and record whether we produced any.
     # Remove the output directory if empty so optional: true suppresses publishing.

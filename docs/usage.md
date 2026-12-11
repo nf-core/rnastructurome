@@ -118,7 +118,14 @@ The `organism` value (per-sample column or `--organism`) is used to resolve and 
 
 For organisms not in Ensembl, the pipeline falls back to NCBI using pre-configured RefSeq accessions. The following are already built-in: Influenza A, SARS-CoV-2, Dengue virus, Zika virus, HIV-1, Rotavirus A, and Escherichia coli (K-12 MG1655). For any other organism, the pipeline will attempt an NCBI auto-search.
 
-The pipeline always downloads the most recent available assembly - the current Ensembl release for eukaryotes, or the pinned RefSeq accession for NCBI organisms. To keep the reference version fixed across runs, run the pipeline once and then reuse the local files published under `reference/` by passing them with `--fasta` and `--gtf`.
+The pipeline downloads a fixed genebuild for 32 common organisms, including human, mouse, zebrafish, budding yeast, _Arabidopsis_ and rice (listed in `conf/ensembl_genomes.config`), checked against Ensembl's `md5sum.txt`. Other eukaryotes come from the Ensembl release set by `--ensembl_release` (default `current`); a release number also turns the pins off. NCBI organisms use their pinned RefSeq accession, and the transcriptome route is not pinned. To keep any other reference fixed across runs, run the pipeline once and then reuse the local files published under `reference/` by passing them with `--fasta` and `--gtf`.
+
+To change or add a pin, set `ensembl_genome_pin_overrides` in a `-params-file`, keyed by Ensembl species name:
+
+```yaml
+ensembl_genome_pin_overrides:
+  danio_rerio: <assembly accession>/<provider>/<YYYY_MM>
+```
 
 Resolution order for each file type:
 
@@ -241,6 +248,19 @@ The per-group correlations are summarised in a MultiQC table (one row per sample
 Set `--correlate_img true` to additionally write the rf-correlate correlation heatmap PDF (off by default).
 
 For the full list of available options see the [rf-correlate documentation](https://rnaframework-docs.readthedocs.io/en/latest/rf-correlate/).
+
+### QC gate
+
+The QC gate checks every run at several points and reports each check as PASS, WARN or FAIL, in `pipeline_info/qc_gate/qc_gate_report.tsv` and a MultiQC table. `--qc_gate` sets what happens on a FAIL: `warn` (the default) reports it and finishes the run, `stop` ends the run at the first FAIL and records it in `pipeline_info/qc_gate/qc_gate_failed.tsv`, and `off` skips the checks.
+
+These checks can FAIL:
+
+- **Post-trim FastQC** (read 1): Basic Statistics, Per base sequence quality, Per sequence quality scores, Per base N content or Adapter Content fails. A per-base quality failure that only positions reached by fewer than `--qc_fastqc_quality_min_reads_pct` (default `5`) % of reads carry, as in uploads of variable-length reads, only warns.
+- **Mapped reads**: under `--qc_min_mapped_pct` (default `60`) % after deduplication. Viral genomes (under 1 MB, at most 12 records) are checked on mean read depth instead (`--qc_min_mean_depth`, default `100`), as mapped % there mostly reflects host RNA in the library. Set `--qc_gate_on_depth` to check depth on every reference, for references that hold only part of the library, such as ncRNA-only transcriptomes.
+- **DMS signal** (DMS below pH 8 with an untreated control): A and C must carry more of the treated sample's mutations than G and U, after skipping sites the untreated control mutates in more than `--qc_max_untreated_site_rate` (default `0.1`) of reads, such as modified bases and SNPs.
+- **Replicate correlation**: the lowest pairwise rf-correlate correlation of a sample group, Pearson or Spearman, under `--qc_min_correlation` (default `0.5`).
+
+These checks only warn: the untreated sample's per-base mutation shares spreading over more than `--qc_max_untreated_base_spread` (default `15`) points, treated alignments not mutated more often than untreated ones, and treated alignments mutated less often than `--qc_min_treated_mutation_rate` (off by default). Their metrics are not corrected for base composition and saturate on long reads, so they are hints rather than evidence.
 
 ### rf-fold
 

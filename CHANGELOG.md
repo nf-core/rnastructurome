@@ -3,11 +3,14 @@
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## v1.2.0dev - [unreleased]
+## v1.2.0 - Bronze Junction - [14 December 2026]
 
 ### `Added`
 
+- A QC gate (`--qc_gate off|warn|stop`, default `warn`) checks post-trim FastQC, mapped reads (or mean read depth on viral genomes and with `--qc_gate_on_depth`), the DMS A+C signal and replicate correlation, plus advisory checks on the rf-count mutation profile. Each check is reported as PASS, WARN or FAIL in `pipeline_info/qc_gate/qc_gate_report.tsv` and a MultiQC table; with `--qc_gate stop` the run ends at the first FAIL. Thresholds are set with the `--qc_*` parameters.
 - R2DT diagrams now come with R2DT's RNA 2D JSON layout (`fold/<group>/structures/r2dt/<transcript>.json`), for tools such as RNAcanvas and RNAvigate that draw their own data on the layout.
+- Genomes and annotations are pinned for 32 organisms: those most used in chemical probing (human, mouse, zebrafish, budding yeast, _Arabidopsis_, rice and durum wheat) and other common model organisms (among them rat, fruit fly, _C. elegans_, chicken, _Xenopus_, fission yeast, _P. falciparum_, maize and bread wheat; the full list is in `conf/ensembl_genomes.config`): each is downloaded from one genebuild on the accession-keyed Ensembl FTP (`conf/ensembl_genomes.config`) and checked against its `md5sum.txt` (a file missing from `md5sum.txt` stops the run), so runs of the same pipeline version use the same files. Before, every run took the newest Ensembl release. The versions report now gives the pin in place of `current`. Setting `--ensembl_release` to a release number turns the pins off. `--ensembl_genome_pin_overrides` pins chosen organisms to another assembly or genebuild and leaves the other pins in place. Downloads from that FTP are retried with increasing waits, as it drops connections now and then.
+- Short dengue strain keys (`dengue_virus_eden2402`, `dengue_virus_eden3295`, `dengue_virus_eden863`, `dengue_virus_eden2270`, `dengue_virus_s16803`) resolve to their GenBank genomes.
 
 ### `Changed`
 
@@ -27,12 +30,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `--rfcount_strandedness first|second|unstranded` now overrides the strandedness RSeQC infers, with a warning where they differ; before, it only applied where inference could not run. The new default, `auto`, keeps the inferred value. Inference can call a stranded library unstranded on ncRNA-only references, where reads from unannotated mRNAs overlap only antisense ncRNA records.
 - RSeQC strandedness is now called from the reads it can assign to a strand (stranded at 80% agreement, as in nf-core/rnaseq), provided at least half the sampled reads were assigned; with fewer, the assigned minority can point the wrong way, as on chrM-rich libraries against an ncRNA-only reference. Before, a sample needed more than 70% of all reads in one orientation, so reads RSeQC could not assign (those overlapping annotation on both strands) pushed stranded libraries to unstranded: a DMS-MaPseq library with 68% forward, 13% reverse and 19% undetermined reads was called unstranded and kept its antisense alignments.
 - MaP reads on the default genome route are no longer given false mutations at their ends. STAR's `TranscriptomeSAM` output defaulted to RSEM-compatible alignments, which extend soft-clipped ends back into the alignment, so `rf-count` scored untrimmed adapter and non-templated bases as mismatches, and which drop every read with an indel. `STAR_ALIGN_MAP` now passes `--quantTranscriptomeSAMoutput BanSingleEnd`, keeping soft clips and indels. On a mitochondrial DMS-MaPseq library with 80% of reads clipped (63 bases on average), 71% of untreated alignments carried a mutation.
-- Samples with a denatured control now get cross-experiment normalisation factors. `rf-normfactor` (RNA Framework 2.9.8) divides by the denatured mutation rate without the check `rf-norm` has for a rate of 0, so its threads died and no factors were written, leaving `rf-norm` to normalise each sample on its own. The same happened for RT-stop transcripts without stops. `RNAFRAMEWORK_RFNORMFACTOR` now runs a copy of `rf-normfactor` with `rf-norm`'s checks added (`bin/rfnormfactor_patch.pl`), which also pairs each base with its own denatured rate; before, the untreated-rate filter shifted later bases onto the wrong denatured rates. Reported upstream as [dincarnato/RNAFramework#100](https://github.com/dincarnato/RNAFramework/issues/100). If the copy cannot be made, as with a different RNA Framework version, the original runs with a warning. Factors written after a thread crashed are no longer used, as the crashed thread's transcripts were left out of them.
+- Samples with a denatured control now get cross-experiment normalisation factors. `rf-normfactor` used to crash on a denatured rate of 0 or an RT-stop transcript without stops, leaving `rf-norm` to normalise each sample on its own, and shifted denatured rates after filtering; the RNA Framework update fixes this ([dincarnato/RNAFramework#100](https://github.com/dincarnato/RNAFramework/issues/100)). Bases with a denatured rate of 0 are left out of the factors and reported by `rf-norm` as NaN rather than 0, and factors written after a thread crash are no longer used.
 - RDAT files now give the samplesheet `chemical` as the modifier; before, every RDAT said `DMS`.
 - `rf-norm`, `rf-wiggle`, toRDAT, `dotplot2bp`, `rf-eval` and `rf-jackknife` no longer use node-local scratch, whose unstaging `ls` failed with "Argument list too long" on references with many transcripts.
 - When the RC files of a normalisation group share no transcript (for example each sample probed a different segment), `rf-norm` now normalises each sample on its own instead of the run failing in `rf-normfactor`.
 - A sample whose profiles cover no `rf-eval` reference structure now gets an empty `rf-eval` table instead of failing the run.
-- `rf-jackknife` now weights every reference structure equally and tests the whole slope and intercept ranges. With several references in one call, RNA Framework 2.9.8 counted the first reference (in ID order) k times, the next k-1 times and so on, so the reported mean leaned towards whichever references sorted first; and because the pipeline passes `--slope-step` and `--intercept-step`, which `rf-jackknife` added in floating point, the default grid stopped at slope 4.8 and intercept -0.2. `RNAFRAMEWORK_RFJACKKNIFE` now runs a fixed copy (`bin/rfjackknife_patch.pl`), or the original with a warning if the fix no longer applies. Reported upstream as [dincarnato/RNAFramework#101](https://github.com/dincarnato/RNAFramework/issues/101).
+- `rf-jackknife` now weights every reference structure equally and tests the whole slope and intercept ranges. It used to weight references by their ID order in a multi-reference call, and its default grid stopped at slope 4.8 and intercept -0.2; the RNA Framework update fixes both ([dincarnato/RNAFramework#101](https://github.com/dincarnato/RNAFramework/issues/101)).
+- Species in an EnsemblGenomes collection directory (for example most fungi) are now found when resolving a genome or GTF; before, only species directly under a division were.
 
 ### `Parameters`
 
@@ -59,6 +63,19 @@ Boolean options that were on by default are renamed so that every boolean defaul
 | `--fuzzy_untreated_pairing`      | removed; use `--exact_untreated_pairing` |
 
 ### `Dependencies`
+
+- RNA Framework 2.9.8 to 2.9.9, which fixes the `rf-normfactor` and `rf-jackknife` bugs above; it also fixes `rf-correlate` with sample labels containing `:` and `rf-count -om` not converting U to T.
+- The RNA Framework containers and conda environments pin ViennaRNA 2.7.2, the version the `rf-fold` DMS and NAI defaults were calibrated with; without the pin RNA Framework 2.9.9 resolves ViennaRNA 2.8.0, which changes `rf-jackknife` results.
+- nf-core modules updated: samtools and htslib 1.23.1 to 1.25 (`samtools/coverage` from 1.24), bowtie2 2.5.4 to 2.5.5 with samtools 1.24 in its container, FastQC 0.12.1 to 0.13.0 and gffread 0.12.7 to 0.12.9.
+
+| software      | previously | now    |
+| ------------- | ---------- | ------ |
+| RNA Framework | 2.9.8      | 2.9.9  |
+| samtools      | 1.23.1     | 1.25   |
+| htslib        | 1.23.1     | 1.25   |
+| bowtie2       | 2.5.4      | 2.5.5  |
+| FastQC        | 0.12.1     | 0.13.0 |
+| gffread       | 0.12.7     | 0.12.9 |
 
 ### `Deprecated`
 

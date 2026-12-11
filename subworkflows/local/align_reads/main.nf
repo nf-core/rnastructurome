@@ -151,7 +151,8 @@ workflow ALIGN_READS {
             false
         )
         SAMTOOLS_FIXMATE (
-            SAMTOOLS_SORT_NAME.out.bam
+            SAMTOOLS_SORT_NAME.out.bam,
+            [ [:], [], [] ]
         )
         ch_mapped_bam = ch_rtstop_aligned_bam.mix(SAMTOOLS_FIXMATE.out.bam)
     }
@@ -314,9 +315,7 @@ workflow ALIGN_READS {
 
     // Software versions are collected later via channel.topic("versions")
 
-    // MODULES: BEDOPS_GTF2BED + RSEQC_INFEREXPERIMENT (genome route). Convert each reference
-    // GTF to BED12 once, then run infer_experiment to determine strandedness automatically.
-    // rf-count-genome takes it as --library-strandedness; the default route uses it to drop STAR's antisense projections.
+    // MODULES: BEDOPS_GTF2BED + RSEQC_INFEREXPERIMENT: per-sample strandedness on the genome route, for rf-count-genome and the antisense filter
     def ch_strandedness_by_id = channel.empty()
 
     if (!transcriptome) {

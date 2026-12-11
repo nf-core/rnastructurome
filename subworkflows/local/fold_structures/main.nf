@@ -52,8 +52,7 @@ workflow FOLD_STRUCTURES {
             [ foldMeta, orderedXmls ]
         }
 
-    // Optional rf-jackknife — quality assessment against a reference structure set; rf-fold is gated on
-    // its completion. When pooled (the default), the optimal slope/intercept is injected into fold meta.
+    // Optional rf-jackknife gates rf-fold; when pooled (the default), its optimal slope/intercept goes into the fold meta
     def ch_fold_for_rffold = ch_fold_input
     def ch_jackknife_csv   = channel.empty()
     def ch_rfeval_metrics  = channel.empty()

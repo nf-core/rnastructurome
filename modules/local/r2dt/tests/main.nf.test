@@ -21,7 +21,7 @@ nextflow_process {
                     [ id:'group1', organism:'Homo sapiens' ],
                     file("${projectDir}/modules/local/r2dt/tests/fixtures/fold_group",       type: 'dir',  checkIfExists: true),
                     file("${projectDir}/modules/local/r2dt/tests/fixtures/reactivity/URS0000A1B2C3.xml", checkIfExists: true),
-                    file("${projectDir}/modules/local/r2dt/tests/fixtures/sequences.fa",       checkIfExists: true),
+                    file(params.pipelines_testdata_base_path + 'rnastructurome/testdata/test_prokaryote/16S_rRNA.fa',       checkIfExists: true),
                     []
                 ])
                 """
@@ -54,7 +54,7 @@ nextflow_process {
                         file("${projectDir}/modules/local/r2dt/tests/fixtures/reactivity/URS0000A1B2C3.xml", checkIfExists: true),
                         file("${projectDir}/modules/local/r2dt/tests/fixtures/reactivity/URS0000A1B2C3.xml", checkIfExists: true)
                     ],
-                    file("${projectDir}/modules/local/r2dt/tests/fixtures/sequences.fa",       checkIfExists: true),
+                    file(params.pipelines_testdata_base_path + 'rnastructurome/testdata/test_prokaryote/16S_rRNA.fa',       checkIfExists: true),
                     []
                 ])
                 """
@@ -84,7 +84,7 @@ nextflow_process {
                     [ id:'group_publish', organism:'Homo sapiens' ],
                     file("${projectDir}/modules/local/r2dt/tests/fixtures/fold_group",       type: 'dir',  checkIfExists: true),
                     file("${projectDir}/modules/local/r2dt/tests/fixtures/reactivity/URS0000A1B2C3.xml", checkIfExists: true),
-                    file("${projectDir}/modules/local/r2dt/tests/fixtures/sequences.fa",       checkIfExists: true),
+                    file(params.pipelines_testdata_base_path + 'rnastructurome/testdata/test_prokaryote/16S_rRNA.fa',       checkIfExists: true),
                     []
                 ])
                 """
