@@ -1,4 +1,5 @@
 import importlib.util
+import re
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -204,6 +205,19 @@ def test_parse_pin_splits_accession_provider_genebuild():
 def test_parse_pin_rejects_malformed_pins(bad):
     with pytest.raises(eo.PinError):
         eo.parse_pin(bad)
+
+
+_CONFIG_PINS = re.findall(r"'([a-z_]+)'\s*:\s*'(GC[AF]_[^']+)'", (_SCRIPT.parents[1] / "conf" / "ensembl_genomes.config").read_text())
+
+
+@pytest.mark.parametrize("species,pin", _CONFIG_PINS, ids=[sp for sp, _ in _CONFIG_PINS])
+def test_every_configured_pin_builds_its_geneset_directory(species, pin):
+    accession, provider, genebuild = eo.parse_pin(pin)
+    assert eo.pin_dir(eo.ORGANISMS_BASE_URL, pin, "geneset").endswith(f"/{provider}/{genebuild}/geneset/")
+
+
+def test_config_pins_are_found():
+    assert len(_CONFIG_PINS) >= 32
 
 
 def test_accession_path_splits_digits_in_triplets():
