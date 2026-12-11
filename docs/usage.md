@@ -118,9 +118,9 @@ The `organism` value (per-sample column or `--organism`) is used to resolve and 
 
 For organisms not in Ensembl, the pipeline falls back to NCBI using pre-configured RefSeq accessions. The following are already built-in: Influenza A, SARS-CoV-2, Dengue virus, Zika virus, HIV-1, Rotavirus A, and Escherichia coli (K-12 MG1655). For any other organism, the pipeline will attempt an NCBI auto-search.
 
-The pipeline downloads a fixed genebuild (genome, GTF and transcripts) for 32 common organisms, including human, mouse, zebrafish, budding yeast, _Arabidopsis_ and rice (listed in `conf/ensembl_genomes.config`), checked against Ensembl's `md5sum.txt`. Other eukaryotes come from the Ensembl release set by `--ensembl_release` (default `current`); a release number also turns the pins off. NCBI organisms use their pinned RefSeq accession. To keep any other reference fixed across runs, run the pipeline once and then reuse the local files published under `reference/` by passing them with `--fasta` and `--gtf`.
+The pipeline downloads a fixed Ensembl genebuild for 32 common organisms (listed in `conf/ensembl_genomes.config`) and the pinned RefSeq accession for NCBI organisms. Other eukaryotes use the release set by `--ensembl_release` (default `current`); a release number also turns the pins off. To keep any other reference fixed across runs, reuse the files published under `reference/` with `--fasta` and `--gtf`.
 
-To change or add a pin, set `ensembl_genome_pin_overrides` in a `-params-file`, keyed by Ensembl species name:
+To change or add a pin, set `ensembl_genome_pin_overrides` in a `-params-file`:
 
 ```yaml
 ensembl_genome_pin_overrides:
@@ -148,11 +148,11 @@ The STAR preset also differs by readout principle. RT-stop uses `--alignEndsType
 
 **Optional: transcriptome alignment with Bowtie**
 
-Add `--transcriptome` to align directly to a transcript FASTA instead of the genome. In this option, the pipeline downloads the Ensembl transcript FASTA (cDNA and ncRNA) or, for bacteria and viruses not in Ensembl it falls back to NCBI and builds a transcript FASTA from the genome assembly automatically. The aligner used depends on the probing principle: Bowtie for RT-stop and Bowtie2 for MaP.
+Add `--transcriptome` to align directly to a transcript FASTA instead of the genome. In this option, the pipeline downloads Ensembl cDNA + ncRNA FASTA files or for bacteria and viruses not in Ensembl it falls back to NCBI and builds a transcript FASTA from the genome assembly automatically. The aligner used depends on the probing principle: Bowtie for RT-stop and Bowtie2 for MaP.
 
 This route works well for bacteria and viruses since they lack introns and often their genome annotation is sparse or absent, or when you prefer to map directly to a curated set of transcripts. For bacteria and viruses, the pipeline enables the transcriptome (Bowtie) route automatically, so you do not need to pass `--transcriptome` explicitly.
 
-**Small-RNA libraries.** For size-selected small RNAs (tRNAs, snoRNAs, snRNAs, pre-miRNAs and other RNAs under ~200 nt), use the transcriptome route with a FASTA of the mature sequences (`--transcriptome --fasta small_rnas.fa`), as on the genome route a small RNA inside a longer annotated transcript can be counted on that record. Merge near-identical copies (such as tRNA isodecoders) into one record, set `--bowtie_all false` and leave `--rfcount_map_max_coverage` unset.
+**Small-RNA libraries.** Use the transcriptome route with a FASTA of the mature sequences (`--transcriptome --fasta small_rnas.fa`), merge near-identical copies such as tRNA isodecoders, set `--bowtie_all false` and leave `--rfcount_map_max_coverage` unset.
 
 The transcriptome aligners are configured to retain isoform-compatible mappings by default, but Bowtie v1 and Bowtie2 handle this slightly differently. For RT-stop, Bowtie v1 uses `-a --best --strata`, so it reports all alignments in the best alignment stratum rather than lower-scoring valid hits. For MaP, Bowtie2 uses `-a` with the `--very-sensitive-local` preset by default, reporting all alignments it finds under that local, mutation-tolerant search mode.
 
@@ -162,7 +162,7 @@ Set `--bowtie_all false` if you want more restrictive reporting. For RT-stop/Bow
 
 `rf-count` quantifies chemical probing signal from the aligned transcript-coordinate BAM files produced either by the transcriptome route or by STAR `--quantMode TranscriptomeSAM` on the default genome route. If `--count_genome true` is set, the genome route instead uses `rf-count-genome` followed by `rf-rctools extract`. What exactly is counted depends on the principle: for RT-stop experiments it tallies read 3′ ends that accumulate at modified bases; for MaP it measures per-position mutation rates.
 
-On the genome route, `RSeQC infer_experiment` infers each sample's strandedness: stranded when at least half the reads are strand-assigned and 80% of those agree, otherwise (or when inference cannot run) unstranded. Stranded MaP samples drop antisense alignments before `rf-count`. `--rfcount_strandedness first|second|unstranded` overrides the inferred value, for example on ncRNA-only references, where stranded libraries can be called unstranded. With `--count_genome true`, `rf-count-genome` uses the same strandedness (RT-stop is always second-strand) and `rf-rctools extract` converts its output to transcript coordinates.
+On the genome route, `RSeQC infer_experiment` infers each sample's strandedness, and stranded MaP samples drop antisense alignments before `rf-count`. `--rfcount_strandedness first|second|unstranded` overrides it, for example on ncRNA-only references, where stranded libraries can be called unstranded. With `--count_genome true`, `rf-count-genome` uses the same strandedness (RT-stop is always second-strand) and `rf-rctools extract` converts its output to transcript coordinates.
 
 For MaP samples, `RT_enzyme` controls several mutation-cleanup defaults. Set it per sample with the `RT_enzyme` samplesheet column, or globally with `--RT_enzyme` when the same enzyme was used for all rows. The pipeline currently distinguishes Group II Intron RTs, including TGIRT, from all other or unset enzymes; non-Group-II values use M-MLV-like defaults.
 
@@ -178,9 +178,9 @@ Other parameters worth knowing about:
 
 `--rfcount_primary_only` restricts counting to alignments marked as primary. This is most relevant when the aligner emits multiple records per read, such as STAR multimappers or Bowtie2 `--bowtie_all`/`-k` output; otherwise a read can contribute to more than one locus or transcript. For Bowtie v1 `--bowtie_all`, use `--bowtie_all false` and `--bowtie_k` if you need stricter one-alignment-per-read reporting.
 
-rf-count skips transcripts with fewer reads than the lower of `--rfnorm_nan` and `--rfnorm_normfactor_min_coverage` (by default 1000 for MaP and 50 for RT-stop), as they could not get a value in rf-norm. This does not apply with `--count_genome true`.
+rf-count skips transcripts with fewer reads than the lower of `--rfnorm_nan` and `--rfnorm_normfactor_min_coverage`, except with `--count_genome true`.
 
-`--rfcount_map_max_coverage` downsamples MaP reads on deeply sequenced long transcripts (`20000` works well; the minimum is `1000`). It applies to every transcript and drops reads that start near the 3′ end, so leave it unset for small RNAs and other short transcripts. It is ignored with `--count_genome true`.
+`--rfcount_map_max_coverage` downsamples MaP reads on very deep transcripts (`20000` works well; the minimum is `1000`). Leave it unset for small RNAs, as it drops reads that start near the 3′ end. It is ignored with `--count_genome true`.
 
 For the full list of available options see the [rf-count documentation](https://rnaframework-docs.readthedocs.io/en/latest/rf-count/). Any flag not exposed as a pipeline parameter can be passed directly via `ext.args` in a custom config.
 
@@ -267,16 +267,9 @@ For the full list of available options see the [rf-fold documentation](https://r
 
 ### QC gate
 
-The QC gate reports each check as PASS, WARN or FAIL in `pipeline_info/qc_gate/qc_gate_report.tsv` and the MultiQC report. With `--qc_gate warn` (the default) it only reports, `stop` ends the run at the first FAIL, and `off` skips the checks.
+The QC gate reports each check as PASS, WARN or FAIL in `pipeline_info/qc_gate/qc_gate_report.tsv` and the MultiQC report. `--qc_gate` is `warn` (the default, report only), `stop` (end the run at the first FAIL) or `off`.
 
-These checks can FAIL:
-
-- **Post-trim FastQC** (read 1): a failed Basic Statistics, per-base or per-sequence quality, N content or Adapter Content module. Quality failures only at positions reached by under `--qc_fastqc_quality_min_reads_pct` (default `5`) % of reads warn instead.
-- **Mapped reads**: under `--qc_min_mapped_pct` (default `60`) % after deduplication. Viral genomes (under 1 MB, at most 12 records), and every reference with `--qc_gate_on_depth`, are checked on mean depth instead (`--qc_min_mean_depth`, default `100`).
-- **DMS signal** (DMS below pH 8 with an untreated control): A and C must carry more mutations than G and U, skipping sites mutated in over `--qc_max_untreated_site_rate` (default `0.1`) of untreated reads.
-- **Replicate correlation**: the lowest pairwise rf-correlate correlation in a sample group under `--qc_min_correlation` (default `0.5`).
-
-These checks only warn: untreated per-base mutation shares spread over more than `--qc_max_untreated_base_spread` (default `15`) points, treated alignments not mutated more often than untreated ones, and a treated mutation rate under `--qc_min_treated_mutation_rate` (off by default).
+Checks that can FAIL: post-trim FastQC (read 1), mapped reads under `--qc_min_mapped_pct` (default `60`) % (mean depth under `--qc_min_mean_depth`, default `100`, for viral genomes or with `--qc_gate_on_depth`), the DMS A+C signal, and replicate correlation under `--qc_min_correlation` (default `0.5`). The other `--qc_*` parameters tune these and a few warning-only checks.
 
 ### Genome-browser tracks
 
