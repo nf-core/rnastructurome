@@ -4,8 +4,8 @@ process RNAFRAMEWORK_RFCOUNT_GENOME {
 
     conda "${moduleDir}/environment.yml"
     container "${ workflow.containerEngine in ['singularity', 'apptainer'] && !task.ext.singularity_pull_docker_container ?
-        'oras://community.wave.seqera.io/library/rnaframework_findutils:a2ed531525463ed6' :
-        'community.wave.seqera.io/library/rnaframework_findutils:70fa3c51935922d9' }"
+        'oras://community.wave.seqera.io/library/rnaframework_viennarna_findutils:b45ef244a4b76e70' :
+        'community.wave.seqera.io/library/rnaframework_viennarna_findutils:bacfe0c5d334edde' }"
 
     input:
     tuple val(meta), path(bam), path(bai)

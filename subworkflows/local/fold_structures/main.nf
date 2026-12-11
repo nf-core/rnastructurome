@@ -52,8 +52,7 @@ workflow FOLD_STRUCTURES {
             [ foldMeta, orderedXmls ]
         }
 
-    // Optional rf-jackknife — quality assessment against a reference structure set; rf-fold is gated on
-    // its completion. With --rfjackknife_pool_all, the optimal slope/intercept is injected into fold meta.
+    // Optional rf-jackknife gates rf-fold; when pooled (the default), its optimal slope/intercept goes into the fold meta
     def ch_fold_for_rffold = ch_fold_input
     def ch_jackknife_csv   = channel.empty()
     def ch_rfeval_metrics  = channel.empty()
@@ -64,7 +63,7 @@ workflow FOLD_STRUCTURES {
         // Jackknife runs per rfnorm group (sample_group + replicate), not per fold group, since fold
         // groups flatten identically-named XMLs (e.g. 16S_rRNA.xml) across replicates.
         def ch_jackknife_input
-        if (params.rfjackknife_pool_all as Boolean) {
+        if (!(params.skip_rfjackknife_pool_all as Boolean)) {
             ch_jackknife_input = ch_rfnorm_xml
                 .flatMap { _meta, xmls -> [xmls].flatten() }
                 .collect()
@@ -79,7 +78,7 @@ workflow FOLD_STRUCTURES {
         )
         ch_jackknife_csv = RNAFRAMEWORK_RFJACKKNIFE.out.csv
 
-        if (params.rfjackknife_pool_all as Boolean) {
+        if (!(params.skip_rfjackknife_pool_all as Boolean)) {
             // Parse optimal slope/intercept from the pooled jackknife CSV (FMI.csv is a semicolon-delimited
             // matrix: rows = slopes, columns = intercepts, cells = FMI) and inject into fold meta.
             def ch_calibration = RNAFRAMEWORK_RFJACKKNIFE.out.csv

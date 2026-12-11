@@ -1,15 +1,19 @@
 #!/usr/bin/env python3
-# Author: Victoria Begley (begley@ebi.ac.uk)
+# Author: Victoria Begley (@Vicbeg)
 # License: MIT
 from __future__ import annotations
 
 import argparse
 import gzip
+import os
+import re
 import shutil
 import sys
 import urllib.error
 import urllib.request
-import re
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ensembl_genome  # noqa: E402
 
 
 class EnsemblSpeciesNotFound(Exception):
@@ -41,6 +45,8 @@ def parse_args() -> argparse.Namespace:
         help="Path to write (empty) when the species is absent from all Ensembl FTPs; "
              "process exits 0 and the NCBI fallback is triggered.",
     )
+    parser.add_argument("--pin", default="", help="Genome pin <accession>/<provider>/<genebuild> on the accession-keyed Ensembl FTP; skips species lookup")
+    parser.add_argument("--organisms-base-url", default=ensembl_genome.ORGANISMS_BASE_URL, help="Base URL of the accession-keyed Ensembl FTP")
     return parser.parse_args()
 
 
@@ -111,7 +117,7 @@ def _prefix_candidates(base_url: str, release: str, prefix: str) -> list[tuple[s
 
     Handles both flat FTP layouts (species directly under the release directory)
     and collection-based layouts where species are nested inside
-    name_N_collection/ subdirectories (as used by EnsemblBacteria).
+    name_N_collection/ or <division>_<group>_collection/ subdirectories (EnsemblBacteria, EnsemblGenomes fungi).
     prefix should be '{species}_' so that both exact names and
     strain/subspecies-suffixed variants are matched.
     """
@@ -125,7 +131,7 @@ def _prefix_candidates(base_url: str, release: str, prefix: str) -> list[tuple[s
     results: list[tuple[str | None, str]] = [
         (None, d) for d in sorted(all_dirs) if d == exact or d.startswith(prefix)
     ]
-    collections = [d for d in all_dirs if re.match(r'[a-z]+_\d+_collection$', d)]
+    collections = [d for d in all_dirs if re.match(r'[a-z]+_[a-z0-9]+_collection$', d)]
     for collection in sorted(collections):
         try:
             coll_listing = fetch_text(f"{root}{collection}/", timeout=30)
@@ -189,8 +195,22 @@ def _find_species(base_url: str, release: str, species: str) -> tuple[str, str, 
     )
 
 
+def download_pinned(args: argparse.Namespace) -> int:
+    # pinned transcripts: the genebuild's cdna.fa.bgz, which holds every transcript biotype, md5-checked and kept gzipped
+    dir_url = ensembl_genome.pin_dir(args.organisms_base_url, args.pin, "geneset")
+    url = f"{dir_url}cdna.fa.bgz"
+    md5 = ensembl_genome.expected_md5(dir_url, "cdna.fa.bgz")
+    got = ensembl_genome.download_verified(url, args.output, md5, decompress=False)
+    print(f"[ENSEMBL_TRANSCRIPTOME] Pinned transcripts {args.pin}: {url} (md5 {got})", file=sys.stderr)
+    with open(args.source_urls, "w", encoding="utf-8") as handle:
+        handle.write(f"{url}\n")
+    return 0
+
+
 def main() -> int:
     args = parse_args()
+    if args.pin:
+        return download_pinned(args)
     species = args.species.strip().lower().replace(" ", "_")
     release = args.release.strip()
     base_url = args.base_url.rstrip("/")

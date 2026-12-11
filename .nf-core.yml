@@ -1,5 +1,5 @@
 repository_type: pipeline
-nf_core_version: 4.1.0
+nf_core_version: 4.2.2
 lint:
   # iGenomes support intentionally removed (Ensembl / NCBI / custom genome routes
   # are used instead), so the igenomes config files do not exist.
@@ -36,7 +36,7 @@ template:
   name: rnastructurome
   description: This pipeline analyses chemical-based high-throughput RNA structure probing data
   author: RNAcentral
-  version: 1.1.0
+  version: 1.2.0
   force: true
   outdir: .
   is_nfcore: true

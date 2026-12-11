@@ -15,10 +15,10 @@
                     "seqkit": "2.9.0"
                 },
                 "FASTQC_POST": {
-                    "fastqc": "0.12.1"
+                    "fastqc": "0.13.0"
                 },
                 "FASTQC_PRE": {
-                    "fastqc": "0.12.1"
+                    "fastqc": "0.13.0"
                 },
                 "MERGE_BP": {
                     "python": "3.12.12"
@@ -39,19 +39,19 @@
                     "python": "3.12.12"
                 },
                 "RNAFRAMEWORK_RFCOUNT_GENOME": {
-                    "rnaframework": "2.9.8"
+                    "rnaframework": "2.9.9"
                 },
                 "RNAFRAMEWORK_RFFOLD": {
-                    "rnaframework": "2.9.8"
+                    "rnaframework": "2.9.9"
                 },
                 "RNAFRAMEWORK_RFNORM": {
-                    "rnaframework": "2.9.8"
+                    "rnaframework": "2.9.9"
                 },
                 "RNAFRAMEWORK_RFRCTOOLS_EXTRACT": {
-                    "rnaframework": "2.9.8"
+                    "rnaframework": "2.9.9"
                 },
                 "RNAFRAMEWORK_RFWIGGLE": {
-                    "rnaframework": "2.9.8"
+                    "rnaframework": "2.9.9"
                 },
                 "RNAFRAMEWORK_TORDAT": {
                     "python": "3.12.12"
@@ -59,23 +59,26 @@
                 "RSEQC_INFEREXPERIMENT": {
                     "rseqc": "5.0.4"
                 },
+                "SAMTOOLS_COVERAGE": {
+                    "samtools": 1.25
+                },
                 "SAMTOOLS_FLAGSTAT": {
-                    "samtools": "1.23.1"
+                    "samtools": 1.25
                 },
                 "SAMTOOLS_IDXSTATS": {
-                    "samtools": "1.23.1"
+                    "samtools": 1.25
                 },
                 "SAMTOOLS_INDEX_FINAL": {
-                    "samtools": "1.23.1"
+                    "samtools": 1.25
                 },
                 "SAMTOOLS_INDEX_SORT": {
-                    "samtools": "1.23.1"
+                    "samtools": 1.25
                 },
                 "SAMTOOLS_SORT": {
-                    "samtools": "1.23.1"
+                    "samtools": 1.25
                 },
                 "SAMTOOLS_STATS": {
-                    "samtools": "1.23.1"
+                    "samtools": 1.25
                 },
                 "STAR_ALIGN_RTSTOP": {
                     "gawk": "5.1.0",
@@ -115,7 +118,7 @@
                     "python": "3.12.12"
                 },
                 "Workflow": {
-                    "nf-core/rnastructurome": "v1.1.0"
+                    "nf-core/rnastructurome": "v1.2.0"
                 }
             },
             [
@@ -154,8 +157,8 @@
                 "fastqc/HEK293T_untreated_r1_trimmed_trimmed_fastqc.zip",
                 "fold",
                 "fold/HEK293T",
-                "fold/HEK293T/bp",
-                "fold/HEK293T/bp/ENST00000389680.bp",
+                "fold/HEK293T/dp",
+                "fold/HEK293T/dp/ENST00000389680.dp",
                 "fold/HEK293T/rdat",
                 "fold/HEK293T/rdat/ENST00000389680.rdat",
                 "fold/HEK293T/rffold.log",
@@ -185,6 +188,11 @@
                 "norm/transcript_bw/HEK293T_reactivity_transcript.bw",
                 "pipeline_info",
                 "pipeline_info/nf_core_rnastructurome_software_mqc_versions.yml",
+                "pipeline_info/qc_gate",
+                "pipeline_info/qc_gate/coverage",
+                "pipeline_info/qc_gate/coverage/HEK293T_treated_r1.txt",
+                "pipeline_info/qc_gate/coverage/HEK293T_untreated_r1.txt",
+                "pipeline_info/qc_gate/qc_gate_report.tsv",
                 "rseqc",
                 "rseqc/HEK293T_treated_r1.infer_experiment.txt",
                 "rseqc/HEK293T_untreated_r1.infer_experiment.txt",
@@ -244,11 +252,11 @@
                 "HEK293T_untreated_r1.sorted.plus.rc:md5,51a8cbcdb4a0bef1b32d8e06f08506ee",
                 "index.rci:md5,cb579b03d485b47dce19f1a09293c6c7",
                 "rfcount_summary_all_samples.tsv:md5,ea35c992cb04b6d9f2d95142f4ce98ad",
-                "HEK293T_treated_r1.cutadapt.log:md5,e7e435aaadc95e2785163577052c92d2",
+                "HEK293T_treated_r1.cutadapt.log:md5,997a4b4a627c588fffbbd90d90bead33",
                 "HEK293T_treated_r1.trim.fastq.gz:md5,4ddfcb89ab2a4d3f23444a42cabdd77f",
-                "HEK293T_untreated_r1.cutadapt.log:md5,4856eb413f38d6d5e1fefad1eef7896f",
+                "HEK293T_untreated_r1.cutadapt.log:md5,6fdf374cdfc9159230fe8162b4a1cec0",
                 "HEK293T_untreated_r1.trim.fastq.gz:md5,fe65d456b2621d98fb8f4e81a2cb4e90",
-                "ENST00000389680.bp:md5,25da0904f44726108e91752cf01991cc",
+                "ENST00000389680.dp:md5,b8548226b7f9374b7e2b2ca12988d17f",
                 "rffold.log:md5,0aaa33c23d2c3bc29c01833d51704c98",
                 "ENST00000389680.wig:md5,717d11c83a99243e1e9c0e56f9ee4f5a",
                 "HEK293T_genome.bp:md5,c25975e4ec67317bb88c0774f56666c2",
@@ -260,14 +268,17 @@
                 "ENST00000389680.xml:md5,1d188bb4842a19e9c2a4ccf626a06d0d",
                 "HEK293T_reactivity_genome.bw:md5,64e6892cb319b73d984eea2068239af5",
                 "HEK293T_reactivity_transcript.bw:md5,437c5d5803ef165850bfc74e9924a974",
+                "HEK293T_treated_r1.txt:md5,59d260b96ddc13dbb882ee5d242d289d",
+                "HEK293T_untreated_r1.txt:md5,2dc4c0f9ef4876f0517607d656d59379",
+                "qc_gate_report.tsv:md5,fc0f14db549773758afdbb439fd9142f",
                 "HEK293T_treated_r1.infer_experiment.txt:md5,4698d9a346e38272856ff8b57fff307b",
                 "HEK293T_untreated_r1.infer_experiment.txt:md5,3513e0f2eaf30f69107be20af46228c2",
                 "HEK293T_treated_r1.flagstat:md5,dde964b625e668271a6435c73e7a3b0a",
                 "HEK293T_treated_r1.idxstats:md5,94cf8a8e68cf45f989ba8a28c0017a24",
-                "HEK293T_treated_r1.stats:md5,4d584d3e15077f884a9dec1980c2b0ae",
+                "HEK293T_treated_r1.stats:md5,3be8b49ed546c3fdc03d6249522e6c4c",
                 "HEK293T_untreated_r1.flagstat:md5,15109df4fd1140928d3af5aa225218e7",
                 "HEK293T_untreated_r1.idxstats:md5,1e66a91ca745ca0753b6a6f86ae0d87a",
-                "HEK293T_untreated_r1.stats:md5,cb0bd4e06f296b34f9b871a6c39c4072",
+                "HEK293T_untreated_r1.stats:md5,e3116af0ab3f39c4fcadaef71f94329d",
                 "HEK293T_treated_r1.SJ.out.tab:md5,d41d8cd98f00b204e9800998ecf8427e",
                 "HEK293T_untreated_r1.SJ.out.tab:md5,d41d8cd98f00b204e9800998ecf8427e",
                 "Genome:md5,ae79513c8473db75dd96a6105b0eb6dc",
@@ -280,14 +291,14 @@
                 "exonGeTrInfo.tab:md5,14ceda9b1d5973a2494ed26ecc5151a4",
                 "exonInfo.tab:md5,470eb75cd3b99b1429b0072267b333d6",
                 "geneInfo.tab:md5,5b8b8a2b82b050efc4a62aa3deae78cb",
-                "genomeParameters.txt:md5,6eabc0dae8b11a47a81c0be1827c7ef0",
+                "genomeParameters.txt:md5,af5272f0c13c75c974294228e13633a8",
                 "sjdbInfo.txt:md5,ad3a215e6d85cd5f8f857e9e21147c20",
                 "sjdbList.fromGTF.out.tab:md5,d41d8cd98f00b204e9800998ecf8427e",
                 "sjdbList.out.tab:md5,d41d8cd98f00b204e9800998ecf8427e",
                 "transcriptInfo.tab:md5,6285462c2dbf3119d7bc24fc696b98be"
             ]
         ],
-        "timestamp": "2026-10-13T10:17:01.095261",
+        "timestamp": "2026-12-08T13:14:29.504008",
         "meta": {
             "nf-test": "0.9.4",
             "nextflow": "26.04.3"

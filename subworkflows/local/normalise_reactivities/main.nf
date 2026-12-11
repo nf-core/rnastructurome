@@ -84,10 +84,11 @@ workflow NORMALISE_REACTIVITIES {
                 def samples = entries.collect { entry -> "${entry.meta.id} (${resolveReferenceKey(entry.meta)})" }.sort().join(', ')
                 error("Group '${group}' spans more than one reference: ${samples}. Give each organism its own sample_group.")
             }
-            ['untreated', 'denatured'].each { control ->
-                def ids = entries.findAll { entry -> entry.condition == control }.collect { entry -> entry.meta.id }.sort()
+            // rf-norm takes one RC file per condition, so a second treated sample would be silently ignored.
+            ['treated', 'untreated', 'denatured'].each { condition ->
+                def ids = entries.findAll { entry -> entry.condition == condition }.collect { entry -> entry.meta.id }.sort()
                 if (ids.size() > 1) {
-                    error("Group '${group}' has more than one ${control} sample: ${ids.join(', ')}. Give runs of the same control the same sample name so they are concatenated.")
+                    error("Group '${group}' has more than one ${condition} sample: ${ids.join(', ')}. Give runs of the same sample the same sample name so they are concatenated.")
                 }
             }
             // Always use the treated sample's meta so principle drives scoring-method selection correctly.
@@ -181,7 +182,7 @@ workflow NORMALISE_REACTIVITIES {
             def hasDenatured  = denatured_rc ? true : false
             // Deferred from ch_group_meta: checked here so fuzzy pairing can supply the untreated first.
             if (hasDenatured && !hasUntreated) {
-                error("rf-norm requires an untreated sample for denatured controls in group '${group}'. No untreated was available (neither an exact sample_group+replicate match nor a fuzzy base-token fallback). Add an untreated sample or set --fuzzy_untreated_pairing false.")
+                error("rf-norm requires an untreated sample for denatured controls in group '${group}'. No untreated was available (neither an exact sample_group+replicate match nor a fuzzy base-token fallback). Add an untreated sample or leave --exact_untreated_pairing unset.")
             }
             def principle     = (base_meta.principle ?: '').toLowerCase()
             def scoringMethod = resolveRfNormScoreMethod(principle, hasUntreated)

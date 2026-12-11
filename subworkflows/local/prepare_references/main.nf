@@ -34,6 +34,13 @@ def idSanitizeOrganisms() {
     ['saccharomyces_cerevisiae']
 }
 
+// Pinned genebuild for an Ensembl species: a user override always wins, built-in pins apply only while --ensembl_release is current/latest
+def genomePin(species) {
+    def key = species?.toString()
+    def builtin = params.ensembl_release?.toString() in ['current', 'latest'] ? params.ensembl_genome_pins?.get(key) : null
+    params.ensembl_genome_pin_overrides?.get(key) ?: builtin
+}
+
 workflow PREPARE_REFERENCES {
 
     take:
@@ -69,17 +76,18 @@ workflow PREPARE_REFERENCES {
         }
 
     // Ensembl downloads are mutually exclusive: genome mode gets the soft-masked genome FASTA (STAR),
-    // transcriptome mode gets the cDNA FASTA (Bowtie). ch_ensembl_not_found triggers NCBI fallback.
+    // transcriptome mode gets the transcript FASTA (Bowtie); pinned organisms use their genebuild for both. ch_ensembl_not_found triggers NCBI fallback.
     def ch_ensembl_not_found        = channel.empty()
     def ch_ensembl_fasta_source_url = channel.empty()
     def ch_reference_genome_fasta_keyed = channel.empty()
 
     if (transcriptome) {
         ENSEMBL_TRANSCRIPTOME (
-            ch_reference_ensembl_input,
+            ch_reference_ensembl_input.map { meta, species -> [ meta + [genome_pin: genomePin(species)], species ] },
             [
-                ensembl_release : params.ensembl_release,
-                ensembl_base_url: params.ensembl_base_url
+                ensembl_release           : params.ensembl_release,
+                ensembl_base_url          : params.ensembl_base_url,
+                ensembl_organisms_base_url: params.ensembl_organisms_base_url
             ]
         )
         ch_ensembl_not_found        = ENSEMBL_TRANSCRIPTOME.out.not_found
@@ -90,10 +98,11 @@ workflow PREPARE_REFERENCES {
     // ch_reference_genome_fasta_keyed is populated after sorting (see FASTA_SORT_ENSEMBL block below).
     if (!transcriptome) {
         ENSEMBL_GENOME(
-            ch_reference_ensembl_input,
+            ch_reference_ensembl_input.map { meta, species -> [ meta + [genome_pin: genomePin(species)], species ] },
             [
-                ensembl_release : params.ensembl_release,
-                ensembl_base_url: params.ensembl_base_url
+                ensembl_release           : params.ensembl_release,
+                ensembl_base_url          : params.ensembl_base_url,
+                ensembl_organisms_base_url: params.ensembl_organisms_base_url
             ]
         )
         ch_ensembl_not_found        = ENSEMBL_GENOME.out.not_found
@@ -149,11 +158,13 @@ workflow PREPARE_REFERENCES {
                     original_organism: original_organism ], ensembl_species ]
             }
 
+        // same pin as the genome, so a downloaded annotation always belongs to the downloaded genome
         ENSEMBL_GTF (
-            ch_reference_gtf_ensembl_input,
+            ch_reference_gtf_ensembl_input.map { meta, species -> [ meta + [genome_pin: genomePin(species)], species ] },
             [
-                ensembl_release : params.ensembl_release,
-                ensembl_base_url: params.ensembl_base_url
+                ensembl_release           : params.ensembl_release,
+                ensembl_base_url          : params.ensembl_base_url,
+                ensembl_organisms_base_url: params.ensembl_organisms_base_url
             ]
         )
         ch_ensembl_gtf_source_urls = ENSEMBL_GTF.out.source_urls
@@ -167,9 +178,9 @@ workflow PREPARE_REFERENCES {
 
     // Strip regex/shell-unsafe characters from transcript_id/gene_id (e.g. yeast tRNA IDs like
     // tK(UUU)K) that hang RNAframework's XML parser; single source feeding ch_reference_gtf_map.
-    // Only organisms in idSanitizeOrganisms() actually need this — skip it for everything else.
-    def gtf_sanitize_branches = ch_all_reference_gtf.branch { meta, _gtf ->
-        needs_sanitize: meta.organism in idSanitizeOrganisms()
+    // Only organisms in idSanitizeOrganisms() need the ID fix; gzipped GTFs also go through, as it writes plain text for gffread and STAR.
+    def gtf_sanitize_branches = ch_all_reference_gtf.branch { meta, gtf ->
+        needs_sanitize: meta.organism in idSanitizeOrganisms() || gtf.name.endsWith('.gz')
         clean:          true
     }
 
@@ -327,8 +338,7 @@ workflow PREPARE_REFERENCES {
     def ch_bowtie2_index_map = channel.value([:])
 
     if (!transcriptome) {
-        // Build one STAR index per reference using the genome FASTA + GTF (Ensembl soft-masked
-        // toplevel assembly, or the NCBI FASTA for bacteria/viruses).
+        // One STAR index per reference from its genome FASTA and GTF
         def ch_star_build = ch_reference_genome_fasta_keyed
             .join(ch_reference_gtf_keyed, remainder: true)
             .map { key, fasta_tuple, gtf_tuple ->

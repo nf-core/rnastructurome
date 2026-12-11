@@ -42,6 +42,34 @@ nextflow_process {
         }
     }
 
+    test("pinned genome downloads that genebuild from the accession-keyed FTP and reports the pin") {
+
+        when {
+            process {
+                """
+                input[0] = Channel.of([
+                    [ id:'human_pinned', organism:'homo_sapiens', genome_pin:'GCA_000001405.29/ensembl/2026_04' ],
+                    'homo_sapiens'
+                ])
+                input[1] = [
+                    ensembl_release           : 'current',
+                    ensembl_base_url          : 'https://unreachable.invalid/pub',
+                    ensembl_organisms_base_url: "file://${projectDir}/modules/local/ensembl/genome/tests/fixtures/ensemblorganisms"
+                ]
+                """
+            }
+        }
+
+        then {
+            assertAll(
+                { assert process.success },
+                { assert path(process.out.fasta[0][1]).text.startsWith('>1 test chromosome') },
+                { assert path(process.out.source_url[0][1]).text.contains('GCA/000/001/405/29/ensembl/2026_04/genome/softmasked.fa.bgz') },
+                { assert process.out.versions_ensembl[0][2] == 'GCA_000001405.29/ensembl/2026_04' }
+            )
+        }
+    }
+
     test("ensembl/genome - stub") {
 
         options "-stub"

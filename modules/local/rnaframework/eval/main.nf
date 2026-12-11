@@ -4,8 +4,8 @@ process RNAFRAMEWORK_RFEVAL {
 
     conda "${moduleDir}/environment.yml"
     container "${ workflow.containerEngine in ['singularity', 'apptainer'] && !task.ext.singularity_pull_docker_container ?
-        'oras://community.wave.seqera.io/library/rnaframework_findutils:a2ed531525463ed6' :
-        'community.wave.seqera.io/library/rnaframework_findutils:70fa3c51935922d9' }"
+        'oras://community.wave.seqera.io/library/rnaframework_viennarna_findutils:b45ef244a4b76e70' :
+        'community.wave.seqera.io/library/rnaframework_viennarna_findutils:bacfe0c5d334edde' }"
 
     input:
     tuple val(meta), path(xml, stageAs: "xml_input*/*")
@@ -71,6 +71,17 @@ process RNAFRAMEWORK_RFEVAL {
 
     ${window_cmd}
 
+    # no XML named after a reference structure: report zero structures, via if/else as exit 0 would skip the version capture
+    _n_matched=\$(LC_ALL=C comm -12 \\
+        <(ls ${reactivity_dir} 2>/dev/null | sed -n 's/\\.xml\$//p' | LC_ALL=C sort -u) \\
+        <(sed -n 's/^>\\([^[:space:]]*\\).*/\\1/p' ${structures} | LC_ALL=C sort -u) | wc -l)
+    if [[ \${_n_matched} -eq 0 ]]; then
+        mkdir -p ${prefix}_rfeval
+        printf 'structure\\tcoeff_unpaired\\tdsci\\tauroc\\n' > ${prefix}_rfeval/${prefix}_rfeval.metrics.tsv
+        printf 'No reference structure lies on a profile of this sample; rf-eval skipped.\\n' > ${prefix}_rfeval/rfeval.log
+        rm -f "\${log_tmp}"
+    else
+
     printf '===== rf-eval: reference structures =====\\n' >> "\${log_tmp}"
 
     # -no is required: the pooled "Overall" stats divide by zero when every reference
@@ -98,6 +109,7 @@ ${baseline_cmd}
 
     mkdir -p ${prefix}_rfeval
     mv "\${log_tmp}" ${prefix}_rfeval/rfeval.log
+    fi
     """
 
     stub:

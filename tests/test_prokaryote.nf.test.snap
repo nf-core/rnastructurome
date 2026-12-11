@@ -3,12 +3,12 @@
         "content": [
             {
                 "BOWTIE2_ALIGN": {
-                    "bowtie2": "2.5.4",
+                    "bowtie2": "2.5.5",
                     "pigz": 2.8,
-                    "samtools": 1.21
+                    "samtools": 1.24
                 },
                 "BOWTIE2_BUILD": {
-                    "bowtie2": "2.5.4"
+                    "bowtie2": "2.5.5"
                 },
                 "CAT_FASTQ": {
                     "cat": 9.5
@@ -20,10 +20,10 @@
                     "seqkit": "2.9.0"
                 },
                 "FASTQC_POST": {
-                    "fastqc": "0.12.1"
+                    "fastqc": "0.13.0"
                 },
                 "FASTQC_PRE": {
-                    "fastqc": "0.12.1"
+                    "fastqc": "0.13.0"
                 },
                 "MERGE_BP": {
                     "python": "3.12.12"
@@ -44,44 +44,47 @@
                     "python": "3.12.12"
                 },
                 "RNAFRAMEWORK_RFCOUNT": {
-                    "rnaframework": "2.9.8"
+                    "rnaframework": "2.9.9"
                 },
                 "RNAFRAMEWORK_RFEVAL": {
-                    "python": "3.13.16",
-                    "rnaframework": "2.9.8"
+                    "python": "3.13.18",
+                    "rnaframework": "2.9.9"
                 },
                 "RNAFRAMEWORK_RFFOLD": {
-                    "rnaframework": "2.9.8"
+                    "rnaframework": "2.9.9"
                 },
                 "RNAFRAMEWORK_RFJACKKNIFE": {
-                    "rnaframework": "2.9.8"
+                    "rnaframework": "2.9.9"
                 },
                 "RNAFRAMEWORK_RFNORM": {
-                    "rnaframework": "2.9.8"
+                    "rnaframework": "2.9.9"
                 },
                 "RNAFRAMEWORK_RFWIGGLE": {
-                    "rnaframework": "2.9.8"
+                    "rnaframework": "2.9.9"
                 },
                 "RNAFRAMEWORK_TORDAT": {
                     "python": "3.12.12"
                 },
+                "SAMTOOLS_COVERAGE": {
+                    "samtools": 1.25
+                },
                 "SAMTOOLS_FLAGSTAT": {
-                    "samtools": "1.23.1"
+                    "samtools": 1.25
                 },
                 "SAMTOOLS_IDXSTATS": {
-                    "samtools": "1.23.1"
+                    "samtools": 1.25
                 },
                 "SAMTOOLS_INDEX_FINAL": {
-                    "samtools": "1.23.1"
+                    "samtools": 1.25
                 },
                 "SAMTOOLS_INDEX_SORT": {
-                    "samtools": "1.23.1"
+                    "samtools": 1.25
                 },
                 "SAMTOOLS_SORT": {
-                    "samtools": "1.23.1"
+                    "samtools": 1.25
                 },
                 "SAMTOOLS_STATS": {
-                    "samtools": "1.23.1"
+                    "samtools": 1.25
                 },
                 "UCSC_WIGTOBIGWIG_REACTIVITY": {
                     "ucsc": 482
@@ -111,7 +114,7 @@
                     "python": "3.12.12"
                 },
                 "Workflow": {
-                    "nf-core/rnastructurome": "v1.1.0"
+                    "nf-core/rnastructurome": "v1.2.0"
                 }
             },
             [
@@ -147,8 +150,8 @@
                 "fastqc/E_coli_DH5a_treated_trimmed_trimmed_fastqc.zip",
                 "fold",
                 "fold/E_coli_DH5a",
-                "fold/E_coli_DH5a/bp",
-                "fold/E_coli_DH5a/bp/16S_rRNA.bp",
+                "fold/E_coli_DH5a/dp",
+                "fold/E_coli_DH5a/dp/16S_rRNA.dp",
                 "fold/E_coli_DH5a/rdat",
                 "fold/E_coli_DH5a/rdat/16S_rRNA.rdat",
                 "fold/E_coli_DH5a/rffold.log",
@@ -182,6 +185,10 @@
                 "norm/transcript_bw/E_coli_DH5a_reactivity_transcript.bw",
                 "pipeline_info",
                 "pipeline_info/nf_core_rnastructurome_software_mqc_versions.yml",
+                "pipeline_info/qc_gate",
+                "pipeline_info/qc_gate/coverage",
+                "pipeline_info/qc_gate/coverage/E_coli_DH5a_treated.txt",
+                "pipeline_info/qc_gate/qc_gate_report.tsv",
                 "samtools",
                 "samtools/E_coli_DH5a_treated.flagstat",
                 "samtools/E_coli_DH5a_treated.idxstats",
@@ -202,30 +209,32 @@
                 "E_coli_DH5a_treated.rfcount.log:md5,e2439977c1b264f7c9dc23885a116805",
                 "index.rci:md5,1c410562ce87d72af1c379df9459969b",
                 "rfcount_summary_all_samples.tsv:md5,c64db30555d6e1ca3c0e50038dab4ab2",
-                "E_coli_DH5a_treated.cutadapt.log:md5,f856e0a5d37a470c2694cb08505167e1",
+                "E_coli_DH5a_treated.cutadapt.log:md5,4dc73aff566b54b3a0276302500af22e",
                 "E_coli_DH5a_treated.trim.fastq.gz:md5,bd761dafb8f462f729a8429a4a305889",
                 "E_coli_DH5a_1_rfeval.metrics.tsv:md5,5562289b2dfee31d2012f23f8811d183",
                 "rfeval.log:md5,4269f89fb697cfb64a4135b40e3e7243",
-                "16S_rRNA.bp:md5,48504ffbcf4e842bb971750d9fe8f88e",
+                "16S_rRNA.dp:md5,ff349e03ba3225a1b331b0ea360a7766",
                 "rffold.log:md5,0aaa33c23d2c3bc29c01833d51704c98",
                 "16S_rRNA.wig:md5,acc6dac4dfbee2c2c0acf7cde942d04a",
                 "E_coli_DH5a_genome.bp:md5,48504ffbcf4e842bb971750d9fe8f88e",
                 "E_coli_DH5a_shannon_genome.bw:md5,41db769662c288f6da624bb2ae7cbeb3",
                 "E_coli_DH5a_shannon_transcript.bw:md5,c41c16f6d878a24a6e692894a872a928",
                 "E_coli_DH5a_transcript.bp:md5,48504ffbcf4e842bb971750d9fe8f88e",
-                "mFMI.csv:md5,d42979718142ca90ba166666a5f25a48",
-                "rfjackknife.log:md5,8ebe5fccd6b78c01cdea4accb06f71b0",
+                "mFMI.csv:md5,4122d86d41c529cc0d588d1cf4d59314",
+                "rfjackknife.log:md5,43e6e7d968289a5222482baee6a7fab3",
                 "rfnorm.log:md5,d07972954e376c332c617f9af834ca27",
                 "E_coli_DH5a_1.wig:md5,838f69de098394d6986531bde8d7055d",
                 "16S_rRNA.xml:md5,55963e74eec24e83e6fcdd2e13af2fd3",
                 "E_coli_DH5a_reactivity_genome.bw:md5,daad4381dda93cb64d9ba39bdb8b6767",
                 "E_coli_DH5a_reactivity_transcript.bw:md5,4caafeef97edb71d1e8d7bd0fa6b0a81",
+                "E_coli_DH5a_treated.txt:md5,cf2982ec686f50db036c90a112b1f9f2",
+                "qc_gate_report.tsv:md5,f34f3dc561d206481c6a7b842782c285",
                 "E_coli_DH5a_treated.flagstat:md5,3ae0d61d9a97aec743936fa246db76db",
                 "E_coli_DH5a_treated.idxstats:md5,f88021e124e67ac7bfc304e3d1030313",
-                "E_coli_DH5a_treated.stats:md5,d8a11c6fbd7f5446f3376a08cc917e1e"
+                "E_coli_DH5a_treated.stats:md5,2d7c0311e82e80bdbe53641ae6ed6922"
             ]
         ],
-        "timestamp": "2026-10-13T10:34:07.450368",
+        "timestamp": "2026-12-08T13:32:15.845336",
         "meta": {
             "nf-test": "0.9.4",
             "nextflow": "26.04.3"

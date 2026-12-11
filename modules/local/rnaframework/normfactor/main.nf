@@ -4,8 +4,8 @@ process RNAFRAMEWORK_RFNORMFACTOR {
 
     conda "${moduleDir}/environment.yml"
     container "${ workflow.containerEngine in ['singularity', 'apptainer'] && !task.ext.singularity_pull_docker_container ?
-        'oras://community.wave.seqera.io/library/rnaframework_findutils:a2ed531525463ed6' :
-        'community.wave.seqera.io/library/rnaframework_findutils:70fa3c51935922d9' }"
+        'oras://community.wave.seqera.io/library/rnaframework_viennarna_findutils:b45ef244a4b76e70' :
+        'community.wave.seqera.io/library/rnaframework_viennarna_findutils:bacfe0c5d334edde' }"
 
     input:
     tuple val(meta), path(treated), path(untreated), path(denatured), path(rci_files)
@@ -40,7 +40,10 @@ process RNAFRAMEWORK_RFNORMFACTOR {
     # the UNIQUE staged RC files to their common transcript set by re-extracting them
     # (see bin/rfnormfactor_align_rc.sh); transcript order is identical across outputs.
     align_files=(${alignNames.collect { n -> "\"${n}\"" }.join(' ')})
+    set +e
     rfnormfactor_align_rc.sh "${prefix}" aligned "\${align_files[@]}"
+    align_status=\$?
+    set -e
 
     # Build the positionally-paired -t/-u/-d lists from the meta order (repeats a shared control once
     # per treated sample). Each name points at its aligned copy; repeats reuse the same aligned file.
@@ -58,19 +61,30 @@ process RNAFRAMEWORK_RFNORMFACTOR {
     # across all samples" when no base meets -mc across every sample). Cross-experiment normalisation
     # is auto-enabled, so a shortfall must NOT break the run — capture the status, warn, and emit no
     # factor file. The subworkflow then leaves rf-norm to normalise this reference per-sample.
+    # No transcript covered in every sample is the same shortfall.
     set +e
-    rf-normfactor \\
-        -p ${task.cpus} \\
-        -o ${prefix}.norm_factors.txt \\
-        -ow \\
-        ${args} \\
-        \${treated_arg} \\
-        \${untreated_arg} \\
-        \${denatured_arg} 2>&1 | tee "\${rfnormfactor_log_tmp}"
-    nf_status="\${PIPESTATUS[0]}"
+    if [[ "\${align_status}" -eq 0 ]]; then
+        rf-normfactor \\
+            -p ${task.cpus} \\
+            -o ${prefix}.norm_factors.txt \\
+            -ow \\
+            ${args} \\
+            \${treated_arg} \\
+            \${untreated_arg} \\
+            \${denatured_arg} 2>&1 | tee "\${rfnormfactor_log_tmp}"
+        nf_status="\${PIPESTATUS[0]}"
+    else
+        nf_status="\${align_status}"
+    fi
     set -e
 
     mv "\${rfnormfactor_log_tmp}" ${prefix}.rfnormfactor.log || true
+
+    # A thread that dies drops its transcripts from the calculation, so factors written after a crash are not used
+    if grep -q "terminated abnormally" ${prefix}.rfnormfactor.log 2>/dev/null; then
+        echo "[RNAFRAMEWORK_RFNORMFACTOR] rf-normfactor threads crashed for '${prefix}' (see ${prefix}.rfnormfactor.log); discarding its factors" >&2
+        nf_status=1
+    fi
 
     if [[ "\${nf_status}" -ne 0 || ! -s "${prefix}.norm_factors.txt" ]]; then
         echo "[RNAFRAMEWORK_RFNORMFACTOR] rf-normfactor did not produce normalisation factors for '${prefix}' (exit \${nf_status}); rf-norm will fall back to per-sample normalisation for this reference. If coverage is the cause, lower --rfnorm_normfactor_min_coverage." >&2

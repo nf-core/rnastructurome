@@ -1,5 +1,5 @@
 #!/usr/bin/awk -f
-# Author: Victoria Begley (begley@ebi.ac.uk)
+# Author: Victoria Begley (@Vicbeg)
 # License: MIT
 # Parse the rf-count / rf-count-genome console summary table into a one-row TSV.
 #

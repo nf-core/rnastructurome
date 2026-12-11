@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-# Author: Victoria Begley (begley@ebi.ac.uk)
+# Author: Victoria Begley (@Vicbeg)
 # License: MIT
 """Build a circular-rotation baseline reactivity set for rf-eval.
 
