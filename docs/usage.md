@@ -118,7 +118,7 @@ The `organism` value (per-sample column or `--organism`) is used to resolve and 
 
 For organisms not in Ensembl, the pipeline falls back to NCBI using pre-configured RefSeq accessions. The following are already built-in: Influenza A, SARS-CoV-2, Dengue virus, Zika virus, HIV-1, Rotavirus A, and Escherichia coli (K-12 MG1655). For any other organism, the pipeline will attempt an NCBI auto-search.
 
-The pipeline downloads a fixed genebuild for 32 common organisms, including human, mouse, zebrafish, budding yeast, _Arabidopsis_ and rice (listed in `conf/ensembl_genomes.config`), checked against Ensembl's `md5sum.txt`. Other eukaryotes come from the Ensembl release set by `--ensembl_release` (default `current`); a release number also turns the pins off. NCBI organisms use their pinned RefSeq accession, and the transcriptome route is not pinned. To keep any other reference fixed across runs, run the pipeline once and then reuse the local files published under `reference/` by passing them with `--fasta` and `--gtf`.
+The pipeline downloads a fixed genebuild (genome, GTF and transcripts) for 32 common organisms, including human, mouse, zebrafish, budding yeast, _Arabidopsis_ and rice (listed in `conf/ensembl_genomes.config`), checked against Ensembl's `md5sum.txt`. Other eukaryotes come from the Ensembl release set by `--ensembl_release` (default `current`); a release number also turns the pins off. NCBI organisms use their pinned RefSeq accession. To keep any other reference fixed across runs, run the pipeline once and then reuse the local files published under `reference/` by passing them with `--fasta` and `--gtf`.
 
 To change or add a pin, set `ensembl_genome_pin_overrides` in a `-params-file`, keyed by Ensembl species name:
 

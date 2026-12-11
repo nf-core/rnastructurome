@@ -76,17 +76,18 @@ workflow PREPARE_REFERENCES {
         }
 
     // Ensembl downloads are mutually exclusive: genome mode gets the soft-masked genome FASTA (STAR),
-    // transcriptome mode gets the cDNA FASTA (Bowtie). ch_ensembl_not_found triggers NCBI fallback.
+    // transcriptome mode gets the transcript FASTA (Bowtie); pinned organisms use their genebuild for both. ch_ensembl_not_found triggers NCBI fallback.
     def ch_ensembl_not_found        = channel.empty()
     def ch_ensembl_fasta_source_url = channel.empty()
     def ch_reference_genome_fasta_keyed = channel.empty()
 
     if (transcriptome) {
         ENSEMBL_TRANSCRIPTOME (
-            ch_reference_ensembl_input,
+            ch_reference_ensembl_input.map { meta, species -> [ meta + [genome_pin: genomePin(species)], species ] },
             [
-                ensembl_release : params.ensembl_release,
-                ensembl_base_url: params.ensembl_base_url
+                ensembl_release           : params.ensembl_release,
+                ensembl_base_url          : params.ensembl_base_url,
+                ensembl_organisms_base_url: params.ensembl_organisms_base_url
             ]
         )
         ch_ensembl_not_found        = ENSEMBL_TRANSCRIPTOME.out.not_found

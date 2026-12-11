@@ -154,3 +154,21 @@ def test_find_species_not_found_raises():
     with patch.object(et, "fetch_text", side_effect=fake_fetch):
         with pytest.raises(et.EnsemblSpeciesNotFound):
             et._find_species("https://ftp.ensembl.org/pub", "current", "made_up_species")
+
+
+# ---------------------------------------------------------------------------
+# download_pinned — accession-keyed FTP
+# ---------------------------------------------------------------------------
+
+_ORGS_FIXTURE = Path(__file__).resolve().parents[2] / "genome" / "tests" / "fixtures" / "ensemblorganisms"
+
+
+def test_download_pinned_keeps_cdna_gzipped_and_records_url(tmp_path):
+    import gzip
+    from types import SimpleNamespace
+    args = SimpleNamespace(pin="GCA_000001405.29/ensembl/2026_04", organisms_base_url=f"file://{_ORGS_FIXTURE}",
+                           output=str(tmp_path / "t.fa.gz"), source_urls=str(tmp_path / "urls.txt"))
+    assert et.download_pinned(args) == 0
+    text = gzip.decompress((tmp_path / "t.fa.gz").read_bytes()).decode()
+    assert ">ENST00000000001.1 cdna" in text and "transcript_biotype:snRNA" in text
+    assert (tmp_path / "urls.txt").read_text().strip().endswith("GCA/000/001/405/29/ensembl/2026_04/geneset/cdna.fa.bgz")

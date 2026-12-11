@@ -16,10 +16,12 @@ process ENSEMBL_TRANSCRIPTOME {
     tuple val(meta), path("ensembl_source_url.txt"), emit: source_urls, optional: true
     tuple val(meta), path("${meta.id}.not_found"), emit: not_found, optional: true
     path "ensembl_warnings.log", emit: warnings, optional: true
-    tuple val("${task.process}"), val('ensembl'), val("${(defaultEnsemblConfig() + (ensembl_config_input ?: [:])).ensembl_release}"), topic: versions, emit: versions_ensembl
+    tuple val("${task.process}"), val('ensembl'), val("${meta.genome_pin ?: (defaultEnsemblConfig() + (ensembl_config_input ?: [:])).ensembl_release}"), topic: versions, emit: versions_ensembl
 
     script:
     def ensembl_config = defaultEnsemblConfig() + (ensembl_config_input ?: [:])
+    // a genome pin (accession/provider/genebuild) downloads that genebuild's transcripts from the accession-keyed Ensembl FTP
+    def pin_args = meta.genome_pin ? "--pin '${meta.genome_pin}' --organisms-base-url '${ensembl_config.ensembl_organisms_base_url}'" : ''
     """
     ensembl_transcriptome.py \
         --species "${ensembl_species}" \
@@ -28,7 +30,8 @@ process ENSEMBL_TRANSCRIPTOME {
         --output "${meta.id}.transcripts.fa.gz" \
         --source-urls "ensembl_source_url.txt" \
         --warnings-log "ensembl_warnings.log" \
-        --not-found-file "${meta.id}.not_found"
+        --not-found-file "${meta.id}.not_found" \
+        ${pin_args}
     """
 
     stub:
@@ -43,6 +46,7 @@ process ENSEMBL_TRANSCRIPTOME {
 def defaultEnsemblConfig() {
     [
         ensembl_release : 'current',
-        ensembl_base_url: 'https://ftp.ensembl.org/pub'
+        ensembl_base_url: 'https://ftp.ensembl.org/pub',
+        ensembl_organisms_base_url: 'https://ftp.ebi.ac.uk/pub/ensemblorganisms'
     ]
 }
