@@ -25,7 +25,7 @@ nextflow_process {
                     [ id:'group1' ],
                     file(params.modules_testdata_base_path + 'genomics/sarscov2/genome/genome.fasta', checkIfExists: true)
                 ])
-                input[1] = file("${projectDir}/modules/local/rnaframework/eval/tests/fixtures/test_structures.db", checkIfExists: true)
+                input[1] = file(params.pipelines_testdata_base_path + 'rnastructurome/testdata/test_prokaryote/16S_rRNA.reference.db', checkIfExists: true)
                 input[2] = []
                 """
             }
@@ -61,7 +61,7 @@ nextflow_process {
                     [ id:'group_windows' ],
                     file(params.modules_testdata_base_path + 'genomics/sarscov2/genome/genome.fasta', checkIfExists: true)
                 ])
-                input[1] = file("${projectDir}/modules/local/rnaframework/eval/tests/fixtures/test_structures.db", checkIfExists: true)
+                input[1] = file(params.pipelines_testdata_base_path + 'rnastructurome/testdata/test_prokaryote/16S_rRNA.reference.db', checkIfExists: true)
                 input[2] = file("${projectDir}/modules/local/rnaframework/eval/tests/fixtures/test_windows.tsv", checkIfExists: true)
                 """
             }
@@ -95,7 +95,7 @@ nextflow_process {
                     [ id:'group_baseline' ],
                     file(params.modules_testdata_base_path + 'genomics/sarscov2/genome/genome.fasta', checkIfExists: true)
                 ])
-                input[1] = file("${projectDir}/modules/local/rnaframework/eval/tests/fixtures/test_structures.db", checkIfExists: true)
+                input[1] = file(params.pipelines_testdata_base_path + 'rnastructurome/testdata/test_prokaryote/16S_rRNA.reference.db', checkIfExists: true)
                 input[2] = []
                 """
             }
@@ -133,7 +133,7 @@ nextflow_process {
                         file(params.modules_testdata_base_path + 'genomics/sarscov2/genome/genome.fasta.fai', checkIfExists: true)
                     ]
                 ])
-                input[1] = file("${projectDir}/modules/local/rnaframework/eval/tests/fixtures/test_structures.db", checkIfExists: true)
+                input[1] = file(params.pipelines_testdata_base_path + 'rnastructurome/testdata/test_prokaryote/16S_rRNA.reference.db', checkIfExists: true)
                 input[2] = []
                 """
             }
@@ -164,7 +164,7 @@ nextflow_process {
                     [ id:'group_plots' ],
                     file(params.modules_testdata_base_path + 'genomics/sarscov2/genome/genome.fasta', checkIfExists: true)
                 ])
-                input[1] = file("${projectDir}/modules/local/rnaframework/eval/tests/fixtures/test_structures.db", checkIfExists: true)
+                input[1] = file(params.pipelines_testdata_base_path + 'rnastructurome/testdata/test_prokaryote/16S_rRNA.reference.db', checkIfExists: true)
                 input[2] = []
                 """
             }
@@ -194,7 +194,7 @@ nextflow_process {
                     [ id:'group_cutoff' ],
                     file(params.modules_testdata_base_path + 'genomics/sarscov2/genome/genome.fasta', checkIfExists: true)
                 ])
-                input[1] = file("${projectDir}/modules/local/rnaframework/eval/tests/fixtures/test_structures.db", checkIfExists: true)
+                input[1] = file(params.pipelines_testdata_base_path + 'rnastructurome/testdata/test_prokaryote/16S_rRNA.reference.db', checkIfExists: true)
                 input[2] = []
                 """
             }
@@ -221,7 +221,7 @@ nextflow_process {
                     [ id:'group_nomatch' ],
                     file("${projectDir}/modules/local/merge_wig/tests/fixtures/TX1.xml", checkIfExists: true)
                 ])
-                input[1] = file("${projectDir}/modules/local/rnaframework/eval/tests/fixtures/test_structures.db", checkIfExists: true)
+                input[1] = file(params.pipelines_testdata_base_path + 'rnastructurome/testdata/test_prokaryote/16S_rRNA.reference.db', checkIfExists: true)
                 input[2] = []
                 """
             }

@@ -1,5 +1,6 @@
 nextflow_process {
 
+
     name "Test Process RNAFRAMEWORK_RFJACKKNIFE"
     script "../main.nf"
     process "RNAFRAMEWORK_RFJACKKNIFE"
@@ -24,7 +25,7 @@ nextflow_process {
                     [ id:'group1' ],
                     file(params.modules_testdata_base_path + 'genomics/sarscov2/genome/genome.fasta', checkIfExists: true)
                 ])
-                input[1] = file("${projectDir}/modules/local/rnaframework/jackknife/tests/fixtures/test_reference.db", checkIfExists: true)
+                input[1] = file(params.pipelines_testdata_base_path + 'rnastructurome/testdata/test_prokaryote/16S_rRNA.reference.db', checkIfExists: true)
                 """
             }
         }
@@ -57,7 +58,7 @@ nextflow_process {
                         file(params.modules_testdata_base_path + 'genomics/sarscov2/genome/genome.fasta.fai', checkIfExists: true)
                     ]
                 ])
-                input[1] = file("${projectDir}/modules/local/rnaframework/jackknife/tests/fixtures/test_reference.db", checkIfExists: true)
+                input[1] = file(params.pipelines_testdata_base_path + 'rnastructurome/testdata/test_prokaryote/16S_rRNA.reference.db', checkIfExists: true)
                 """
             }
         }
@@ -86,7 +87,7 @@ nextflow_process {
                     [ id:'group_img' ],
                     file(params.modules_testdata_base_path + 'genomics/sarscov2/genome/genome.fasta', checkIfExists: true)
                 ])
-                input[1] = file("${projectDir}/modules/local/rnaframework/jackknife/tests/fixtures/test_reference.db", checkIfExists: true)
+                input[1] = file(params.pipelines_testdata_base_path + 'rnastructurome/testdata/test_prokaryote/16S_rRNA.reference.db', checkIfExists: true)
                 """
             }
         }
