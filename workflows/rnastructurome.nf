@@ -362,8 +362,11 @@ workflow RNASTRUCTUROME {
     summary_params      = paramsSummaryMap(
         workflow, parameters_schema: "nextflow_schema.json")
     summary_params      = filterSummaryParams(summary_params, transcriptome)
-    summary_params      = addModuleOptionsSummary(summary_params, transcriptome)
-    ch_workflow_summary = channel.value(paramsSummaryMultiqc(summary_params))
+    // Use the same parsed metadata as the analysis instead of reparsing params.input for the report.
+    ch_workflow_summary = ch_samplesheet
+        .map { meta, _reads -> meta }
+        .toList()
+        .map { sampleMetas -> paramsSummaryMultiqc(addModuleOptionsSummary(summary_params, transcriptome, sampleMetas)) }
     ch_multiqc_files = ch_multiqc_files.mix(
         ch_workflow_summary.collectFile(name: 'workflow_summary_mqc.yaml'))
     ch_multiqc_custom_methods_description = params.multiqc_methods_description ?
