@@ -1,4 +1,4 @@
-// Local regression check: nextflow -C tests/samplesheet_summary.config run tests/samplesheet_summary.nf
+// Local regression check: NXF_SYNTAX_PARSER=v2 nextflow -C tests/samplesheet_summary.config run tests/samplesheet_summary.nf
 // Uses the real samplesheet parser and summary helpers; no analysis tasks or containers are launched.
 include { samplesheetToList } from 'plugin/nf-schema'
 include { summariseSamplesheetMetadata; addModuleOptionsSummary } from '../subworkflows/local/utils_nfcore_rnastructurome_pipeline/main'
@@ -27,7 +27,7 @@ workflow {
          rows: "s1,${fastq},DMS,MaP,treated,line,1,\"ACGT,TGCA\",,\"8.5\"\ns2,${fastq},DMS,MaP,untreated,line,1,\"ACGT,TGCA\",,9\n"],
         [name: 'blank_ph', header: header, adapter: 'ACGT', ph: params.pH != null ? Math.min(params.pH as double, 9.0d) : null,
          rows: "s1,${fastq},DMS,MaP,treated,line,1,ACGT,,\"\"\ns2,${fastq},DMS,MaP,untreated,line,1,ACGT,,9\n"],
-        [name: 'missing_ph_column', header: 'sample,fastq_1,method,principle,condition,sample_group,replicate,adapter_3p', adapter: 'ACGT', ph: params.pH,
+        [name: 'missing_ph_column', header: 'sample,fastq_1,method,principle,condition,sample_group,replicate,adapter_3p', adapter: 'ACGT', ph: params.pH != null ? (params.pH as Double) : null,
          rows: "s1,${fastq},DMS,MaP,treated,line,1,ACGT\ns2,${fastq},DMS,MaP,untreated,line,1,ACGT\n"]
     ]
 

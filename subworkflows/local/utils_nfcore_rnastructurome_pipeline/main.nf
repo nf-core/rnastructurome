@@ -797,11 +797,11 @@ def summariseSamplesheetMetadata(List sampleMetas) {
     }
 
     [
-        principles: valuesFor('principle'),
-        conditions: valuesFor('condition').collect { condition -> condition.toLowerCase() }.unique(),
-        methods   : valuesFor('method'),
-        adapter_5p: valuesFor('adapter_5p'),
-        adapter_3p: valuesFor('adapter_3p'),
+        principles: valuesFor.call('principle'),
+        conditions: valuesFor.call('condition').collect { condition -> condition.toLowerCase() }.unique(),
+        methods   : valuesFor.call('method'),
+        adapter_5p: valuesFor.call('adapter_5p'),
+        adapter_3p: valuesFor.call('adapter_3p'),
         // The summary is per run, so it reports pH >= 8 settings only when every sample is at pH >= 8.
         pH        : pHs && !pHs.contains(null) ? pHs.min() : null
     ]
