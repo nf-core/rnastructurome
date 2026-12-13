@@ -387,6 +387,37 @@ nextflow_function {
         when { function { """ input[0] = 'HFF_infected'; input[1] = 'HFFX_infected' """ } }
         then { assert function.success; assert function.result == 0 }
     }
+
+    test("normalisationGroupId preserves underscores in the sample group") {
+        function "normalisationGroupId"
+        when { function { """ input[0] = ['A_rep', '1'] """ } }
+        then { assert function.success; assert function.result == 'A_rep_1' }
+    }
+
+    test("normalisationGroupId distinguishes underscores in the replicate from the group boundary") {
+        function "normalisationGroupId"
+        when { function { """ input[0] = ['A', 'rep_1'] """ } }
+        then { assert function.success; assert function.result == 'A_rep%5F1'; assert function.result != 'A_rep_1' }
+    }
+
+    test("normalisationGroupId keeps literal escape sequences distinct") {
+        function "normalisationGroupId"
+        when { function { """ input[0] = ['A', 'rep%5F1'] """ } }
+        then { assert function.success; assert function.result == 'A_rep%255F1'; assert function.result != 'A_rep%5F1' }
+    }
+
+    test("selectClosestControl preserves a structured group key when borrowing a control") {
+        function "selectClosestControl"
+        when { function { """ input[0] = 'untreated'; input[1] = ['A_x', 'rep_1']; input[2] = [ [ prefix: 1, same_replicate: false, control_group: ['A_y', '1'], rc: 'other.rc' ], [ prefix: 1, same_replicate: true, control_group: ['A_z', 'rep_1'], rc: 'matched.rc' ] ] """ } }
+        then { assert function.success; assert function.result == [ ['A_x', 'rep_1'], 'matched.rc' ] }
+    }
+
+    test("selectClosestControl reports ambiguous structured group keys") {
+        function "selectClosestControl"
+        when { function { """ input[0] = 'untreated'; input[1] = ['A_z', 'rep_1']; input[2] = [ [ prefix: 1, same_replicate: true, control_group: ['A_x', 'rep_1'], rc: 'x.rc' ], [ prefix: 1, same_replicate: true, control_group: ['A_y', 'rep_1'], rc: 'y.rc' ] ] """ } }
+        then { assert function.failed; assert path("$metaDir/nextflow.log").text.contains('Ambiguous untreated fallback') }
+    }
+
     test("selectClosestControl prefers the candidate sharing the most of the group name") {
         function "selectClosestControl"
         when { function { """ input[0] = 'untreated'; input[1] = 'HFF_HCMV_05hpi_1'; input[2] = [ [ prefix: 1, same_replicate: true, control_group: 'HFF_uninfected_1', rc: 'HFF_uninfected_1.rc' ], [ prefix: 2, same_replicate: true, control_group: 'HFF_HCMV_72hpi_1', rc: 'HFF_HCMV_72hpi_1.rc' ] ] """ } }

@@ -24,6 +24,7 @@ include { BROWSER_TRACKS           } from '../subworkflows/local/browser_tracks/
 // Pure helper functions (parsers, arg renderers, MultiQC table builders)
 include {
     resolveReferenceKey
+    normalisationGroupId
     parseFlagstatMappedReads
     qcGateMode
     parseRfcountCoveredTranscripts
@@ -269,7 +270,7 @@ workflow RNASTRUCTUROME {
         .join(ch_rfcount_covered_transcripts)
         .map     { _sample_id, group, covered -> [ group, covered as long ] }
         .groupTuple()
-        .map     { group, covered_list -> [ group, covered_list.max() ] }
+        .map     { group, covered_list -> [ normalisationGroupId(group), covered_list.max() ] }
 
     def ch_rfnorm_stats_mqc = NORMALISE_REACTIVITIES.out.rfnorm_log
         .map { meta, log -> [ meta.id.toString(), parseRfnormLog(log) ] }

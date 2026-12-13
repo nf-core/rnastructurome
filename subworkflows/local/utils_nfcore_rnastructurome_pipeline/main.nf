@@ -1017,14 +1017,23 @@ def sharedGroupPrefixLength(String a, String b) {
     return mismatch < 0 ? pairs.size() : mismatch
 }
 
+// Output IDs retain the usual sample_group_replicate spelling unless the replicate needs escaping.
+// With no literal '_' in the encoded replicate, the last '_' is always the component boundary.
+// Escape '%' first so a literal escape sequence cannot collide with an encoded underscore.
+def normalisationGroupId(List group) {
+    def replicate = group[1].toString().replace('%', '%25').replace('_', '%5F')
+    return "${group[0]}_${replicate}".toString()
+}
+
 // A tie at the same replicate is fatal: guessing would silently change the normalisation.
-def selectClosestControl(String label, String group, List candidates) {
+// Return the original key unchanged so a structured group also joins correctly after fallback.
+def selectClosestControl(String label, group, List candidates) {
     def bestPrefix = candidates.collect { c -> c.prefix }.max()
     def closest    = candidates.findAll { c -> c.prefix == bestPrefix }
 
     def sameRep = closest.findAll { c -> c.same_replicate }
     if (sameRep.size() > 1) {
-        error("Ambiguous ${label} fallback for '${group}': multiple ${label} groups share the same sample_group prefix and replicate: ${sameRep.collect { c -> c.control_group }.sort().join(', ')}. Use --exact_untreated_pairing to disable the fallback.")
+        error("Ambiguous ${label} fallback for '${group}': multiple ${label} groups share the same sample_group prefix and replicate: ${sameRep.collect { c -> c.control_group.toString() }.sort().join(', ')}. Use --exact_untreated_pairing to disable the fallback.")
     }
     if (sameRep.size() == 1) {
         log.warn "No exact ${label} match for '${group}' — falling back to '${sameRep[0].control_group}' (longest shared sample_group prefix, same replicate). Set --exact_untreated_pairing to require exact matches."
@@ -1035,7 +1044,7 @@ def selectClosestControl(String label, String group, List candidates) {
         log.warn "No ${label} at replicate for '${group}' — falling back to '${closest[0].control_group}' (longest shared sample_group prefix, different replicate). Set --exact_untreated_pairing to require exact matches."
         return [ group, closest[0].rc ]
     }
-    log.warn "No ${label} for '${group}': ${closest.collect { c -> c.control_group }.sort().join(', ')} are equally close at other replicates, so none is used."
+    log.warn "No ${label} for '${group}': ${closest.collect { c -> c.control_group.toString() }.sort().join(', ')} are equally close at other replicates, so none is used."
     return [ group, null ]
 }
 

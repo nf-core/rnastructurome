@@ -206,6 +206,8 @@ The factors within a reference should be broadly comparable across samples; a sa
 
 [`rf-norm`](https://rnaframework-docs.readthedocs.io/en/latest/rf-norm/) normalises raw RT-stop or MaP counts into per-nucleotide reactivity scores. Reactivity reflects each nucleotide's accessibility to the probe: high reactivity indicates an unpaired, flexible base, while low reactivity indicates a paired or structurally protected one. Output is grouped by `sample_group` + `replicate` (e.g. `HEK293T_1`). The XML files are the primary output passed to downstream structure-prediction steps. The BigWigs provide reactivity tracks (averaged across replicates where applicable) in both genomic and transcript coordinates for genome browser visualisation.
 
+In normalisation output names, underscores and percent signs in the **replicate** value are escaped as `%5F` and `%25`. This keeps distinct pairs separate: `sample_group=A_rep, replicate=1` produces `A_rep_1`, while `sample_group=A, replicate=rep_1` produces `A_rep%5F1`. The original metadata values are retained for pairing and replicate grouping.
+
 #### Example `rfnorm.log`
 
 This log summarises how many transcripts were normalised and why others were dropped:
