@@ -35,7 +35,8 @@ output:
   - norm_groups:
       type: channel
       description: |
-        RC files keyed by group and condition. Structure: [ group, condition, val(meta), path(rc), path(rci) ]
+        RC files keyed by the [sample_group, replicate] pair and condition.
+        Structure: [ [sample_group, replicate], condition, val(meta), path(rc), path(rci) ]
   - versions:
       type: channel
       description: |
