@@ -197,7 +197,9 @@ workflow NORMALISE_REACTIVITIES {
                 rfnorm_has_denatured  : hasDenatured,
                 rfnorm_scoring_method : scoringMethod,
                 rfnorm_norm_method    : normMethod,
-                four_base_dms         : fourBaseDms
+                four_base_dms         : fourBaseDms,
+                // -4d implies -ni, so the factors and their parsing follow either setting.
+                rfnorm_norm_independent: fourBaseDms || (params.rfnorm_norm_independent as Boolean)
             ]
             [ gmeta, treated_rcs, untreated_rc ?: [], denatured_rc ?: [], rci_files ?: [] ]
         }
@@ -279,6 +281,7 @@ workflow NORMALISE_REACTIVITIES {
                     rfnorm_scoring_method : scoringMethod,
                     rfnorm_norm_method    : normMethod,
                     four_base_dms         : fourBaseDms,
+                    rfnorm_norm_independent: fourBaseDms || (params.rfnorm_norm_independent as Boolean),
                     nf_treated_order      : treated_list.collect    { f -> f.name },
                     nf_untreated_order    : untreated_order.collect  { f -> f.name },
                     nf_denatured_order    : denatured_list.collect   { f -> f.name }
