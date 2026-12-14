@@ -429,6 +429,30 @@ nextflow_function {
         then { assert function.success; assert function.result == 'A_rep_1' }
     }
 
+    test("normfactorAssay separates DMS at pH 8 from DMS at pH 7") {
+        function "normfactorAssay"
+        when { function { """ input[0] = [ principle: 'RT-stop', method: 'DMS', pH: 8.0 ] """ } }
+        then { assert function.success; assert function.result == [ principle: 'rt-stop', method: 'dms', chemical: '', dms_ph8: true, four_base_dms: false ] }
+    }
+
+    test("foldAssay carries the reference key") {
+        function "foldAssay"
+        when { function { """ input[0] = [ id: 's1', organism: 'Homo sapiens', principle: 'MaP', method: 'SHAPE', chemical: 'NAI' ] """ } }
+        then { assert function.success; assert function.result == [ reference: 'homo_sapiens', principle: 'map', method: 'shape', chemical: 'nai' ] }
+    }
+
+    test("describeAssayConflict is null when every assay matches") {
+        function "describeAssayConflict"
+        when { function { """ input[0] = [ [ 'a', [ method: 'dms' ] ], [ 'b', [ method: 'dms' ] ] ] """ } }
+        then { assert function.success; assert function.result == null }
+    }
+
+    test("describeAssayConflict lists each assay with its ids") {
+        function "describeAssayConflict"
+        when { function { """ input[0] = [ [ 'b', [ method: 'shape' ] ], [ 'a', [ method: 'dms' ] ], [ 'c', [ method: 'dms' ] ] ] """ } }
+        then { assert function.success; assert function.result == 'method=dms (a, c); method=shape (b)' }
+    }
+
     test("selectClosestControl preserves a structured group key when borrowing a control") {
         function "selectClosestControl"
         when { function { """ input[0] = 'untreated'; input[1] = ['A_x', 'rep_1']; input[2] = [ [ prefix: 1, same_replicate: false, control_group: ['A_y', '1'], rc: 'other.rc' ], [ prefix: 1, same_replicate: true, control_group: ['A_z', 'rep_1'], rc: 'matched.rc' ] ] """ } }

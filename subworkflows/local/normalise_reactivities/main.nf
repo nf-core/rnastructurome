@@ -11,6 +11,8 @@ include {
     resolveReferenceKey
     normalisationGroupId
     isFourBaseDms
+    normfactorAssay
+    describeAssayConflict
     exactUntreatedPairing
 } from '../utils_nfcore_rnastructurome_pipeline/main'
 
@@ -195,7 +197,9 @@ workflow NORMALISE_REACTIVITIES {
                 rfnorm_has_denatured  : hasDenatured,
                 rfnorm_scoring_method : scoringMethod,
                 rfnorm_norm_method    : normMethod,
-                four_base_dms         : fourBaseDms
+                four_base_dms         : fourBaseDms,
+                // -4d implies -ni, so the factors and their parsing follow either setting.
+                rfnorm_norm_independent: fourBaseDms || (params.rfnorm_norm_independent as Boolean)
             ]
             [ gmeta, treated_rcs, untreated_rc ?: [], denatured_rc ?: [], rci_files ?: [] ]
         }
@@ -237,6 +241,15 @@ workflow NORMALISE_REACTIVITIES {
                 // to keep the staged lists stable — otherwise resume cache misses every time.
                 def ordered       = entries.sort(false) { a, b -> a.treated.name <=> b.treated.name }
                 def base_meta     = ordered[0].meta
+                // One factor set is scored with one assay's settings, so different assays are never pooled.
+                def assayConflict = describeAssayConflict(ordered.collect { entry -> [ entry.meta.id.toString(), normfactorAssay(entry.meta) ] }.unique())
+                if (assayConflict) {
+                    if (nfForceOn) {
+                        error("rf-normfactor for reference '${ref}' would pool groups from different assays into one set of factors: ${assayConflict}. Run each assay from its own samplesheet, or set --rfnorm_use_normfactor false.")
+                    }
+                    log.warn "Reference '${ref}' has groups from different assays (${assayConflict}), so rf-normfactor is skipped and each group is normalised on its own. Run each assay from its own samplesheet to put an assay's groups on one scale."
+                    return [ ref, false, base_meta, [], [], [] ]
+                }
                 def treated_list  = ordered.collect { entry -> entry.treated }
                 def untreated_all = ordered.collect { entry -> entry.untreated }
                 def denatured_all = ordered.collect { entry -> entry.denatured }
@@ -268,6 +281,7 @@ workflow NORMALISE_REACTIVITIES {
                     rfnorm_scoring_method : scoringMethod,
                     rfnorm_norm_method    : normMethod,
                     four_base_dms         : fourBaseDms,
+                    rfnorm_norm_independent: fourBaseDms || (params.rfnorm_norm_independent as Boolean),
                     nf_treated_order      : treated_list.collect    { f -> f.name },
                     nf_untreated_order    : untreated_order.collect  { f -> f.name },
                     nf_denatured_order    : denatured_list.collect   { f -> f.name }

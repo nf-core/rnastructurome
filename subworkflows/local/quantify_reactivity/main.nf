@@ -36,6 +36,9 @@ workflow QUANTIFY_REACTIVITY {
     // Annotate each BAM with its strandedness; remainder: true keeps samples whose reference has no BED
     def ch_stranded_meta_by_id = ch_strandedness_by_id
 
+    // Staged as an input so relative paths, containers and -resume all see the file itself.
+    def ch_rfcount_mask = params.rfcount_mask_file ? channel.value(file(params.rfcount_mask_file, checkIfExists: true)) : channel.value([])
+
     if (!transcriptome && params.count_genome) {
         def ch_genome_fasta_map = collectToMap(ch_reference_genome_fasta_keyed)
 
@@ -62,7 +65,7 @@ workflow QUANTIFY_REACTIVITY {
             bam:   entry[0]
             fasta: entry[1]
         }
-        RNAFRAMEWORK_RFCOUNT_GENOME(ch_rg_split.bam, ch_rg_split.fasta)
+        RNAFRAMEWORK_RFCOUNT_GENOME(ch_rg_split.bam, ch_rg_split.fasta, ch_rfcount_mask)
         ch_rfcount_plots   = RNAFRAMEWORK_RFCOUNT_GENOME.out.plots
 
         // rf-rctools extract: genome RC → transcript-level RC using the reference GTF, calling extract
@@ -150,7 +153,7 @@ workflow QUANTIFY_REACTIVITY {
             bam:   entry[0]
             fasta: entry[1]
         }
-        RNAFRAMEWORK_RFCOUNT_STAR(ch_rd_split.bam, ch_rd_split.fasta)
+        RNAFRAMEWORK_RFCOUNT_STAR(ch_rd_split.bam, ch_rd_split.fasta, ch_rfcount_mask)
         ch_rfcount_rc      = RNAFRAMEWORK_RFCOUNT_STAR.out.rc
         ch_rfcount_rci     = RNAFRAMEWORK_RFCOUNT_STAR.out.rci
         ch_rfcount_summary = RNAFRAMEWORK_RFCOUNT_STAR.out.summary
@@ -172,7 +175,7 @@ workflow QUANTIFY_REACTIVITY {
             bam:   entry[0]
             fasta: entry[1]
         }
-        RNAFRAMEWORK_RFCOUNT(ch_rc_split.bam, ch_rc_split.fasta)
+        RNAFRAMEWORK_RFCOUNT(ch_rc_split.bam, ch_rc_split.fasta, ch_rfcount_mask)
         ch_rfcount_rc      = RNAFRAMEWORK_RFCOUNT.out.rc
         ch_rfcount_rci     = RNAFRAMEWORK_RFCOUNT.out.rci
         ch_rfcount_summary = RNAFRAMEWORK_RFCOUNT.out.summary

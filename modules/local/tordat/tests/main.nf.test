@@ -32,16 +32,17 @@ nextflow_process {
                     def fileList = rdatOut instanceof List ? rdatOut : [rdatOut]
                     assert fileList.size() == 1
                     def lines = path(fileList[0].toString()).text.readLines()
+                    assert lines[0] == 'RDAT_VERSION\t0.34'
                     assert lines.any { it == 'NAME\tTX1' }
                     assert lines.any { it == 'SEQUENCE\tACGUACGUAC' }
                     assert lines.any { it == 'STRUCTURE\t(((....)))' }
-                    assert lines.any { it.startsWith('REACTIVITY\t') }
-                    def reactLine = lines.find { it.startsWith('REACTIVITY\t') }
-                    def values = reactLine.tokenize('\t')[1].split(' ')
+                    assert lines.any { it.startsWith('REACTIVITY:1\t') }
+                    def reactLine = lines.find { it.startsWith('REACTIVITY:1\t') }
+                    def values = reactLine.tokenize('\t').drop(1)
                     assert values[0] == '0.1'
                     assert values[2] == 'NaN'
                     assert values[9] == '1'
-                    assert !lines.any { it.startsWith('REACTIVITY_ERROR\t') }
+                    assert !lines.any { it.startsWith('REACTIVITY_ERROR:1\t') }
                     assert !lines.any { it.startsWith('ANNOTATION_DATA:1\tmodifier:') }
                 },
                 { assert process.out.versions_python[0][1] == 'python' && process.out.versions_python[0][2] }
@@ -103,12 +104,12 @@ nextflow_process {
                     def fileList = rdatOut instanceof List ? rdatOut : [rdatOut]
                     assert fileList.size() == 1
                     def lines = path(fileList[0].toString()).text.readLines()
-                    def reactLine = lines.find { it.startsWith('REACTIVITY\t') }
-                    def reactErrLine = lines.find { it.startsWith('REACTIVITY_ERROR\t') }
+                    def reactLine = lines.find { it.startsWith('REACTIVITY:1\t') }
+                    def reactErrLine = lines.find { it.startsWith('REACTIVITY_ERROR:1\t') }
                     assert reactLine
                     assert reactErrLine
 
-                    def reactValues = reactLine.tokenize('\t')[1].split(' ')
+                    def reactValues = reactLine.tokenize('\t').drop(1)
                     assert reactValues[0] == '0.15'
                     assert reactValues[1] == '0.2'
                     assert reactValues[2] == '0.3'
@@ -116,7 +117,7 @@ nextflow_process {
                     assert reactValues[8] == '1'
                     assert reactValues[9] == '0.95'
 
-                    def errorValues = reactErrLine.tokenize('\t')[1].split(' ')
+                    def errorValues = reactErrLine.tokenize('\t').drop(1)
                     assert errorValues[0] == '0.05'
                     assert errorValues[1] == 'NaN'
                     assert errorValues[2] == 'NaN'

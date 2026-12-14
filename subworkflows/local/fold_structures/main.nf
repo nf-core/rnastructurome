@@ -9,7 +9,7 @@ include { RNAFRAMEWORK_DOTPLOT2BP                                      } from '.
 include { RNAFRAMEWORK_DOTPLOT2BP as RNAFRAMEWORK_DOTPLOT2BP_TRANSCRIPT } from '../../../modules/local/dotplot2bp/main'
 include { MERGE_BP                                                     } from '../../../modules/local/merge_bp/main'
 include { MERGE_BP as MERGE_BP_TRANSCRIPT                              } from '../../../modules/local/merge_bp/main'
-include { resolveReferenceKey } from '../utils_nfcore_rnastructurome_pipeline/main'
+include { resolveReferenceKey; foldAssay; describeAssayConflict } from '../utils_nfcore_rnastructurome_pipeline/main'
 
 workflow FOLD_STRUCTURES {
 
@@ -31,6 +31,11 @@ workflow FOLD_STRUCTURES {
         }
         .groupTuple()
         .map { fold_group, entries ->
+            // Replicates are folded as one experiment under the first one's metadata, so they must match.
+            def foldConflict = describeAssayConflict(entries.collect { entry -> [ (entry[0].id ?: 'na').toString(), foldAssay(entry[0]) ] })
+            if (foldConflict) {
+                error("sample_group '${fold_group}' has replicates from different references or assays, which cannot be folded together: ${foldConflict}. Give each its own sample_group.")
+            }
             // rf-fold folds replicates via majority voting, taking one experiment DIRECTORY per replicate
             // (not a merged dir). Sort by replicate, then concatenate XMLs so the module can rebuild
             // per-replicate dirs from input*/ staging using the aligned fold_replicate_sizes counts.
@@ -63,13 +68,22 @@ workflow FOLD_STRUCTURES {
         // Jackknife runs per rfnorm group (sample_group + replicate), not per fold group, since fold
         // groups flatten identically-named XMLs (e.g. 16S_rRNA.xml) across replicates.
         def ch_jackknife_input
+        // jackknife_experiment_sizes keeps each rfnorm group in its own experiment folder, which --only-common compares.
         if (!(params.skip_rfjackknife_pool_all as Boolean)) {
             ch_jackknife_input = ch_rfnorm_xml
-                .flatMap { _meta, xmls -> [xmls].flatten() }
-                .collect()
-                .map { all_xmls -> [ [ id: 'all_groups', fold_group: 'all_groups' ], all_xmls ] }
+                .map { meta, xmls -> [ meta.id.toString(), [xmls].flatten() ] }
+                .toSortedList { a, b -> a[0] <=> b[0] }
+                .filter { groups -> groups }
+                .map { groups ->
+                    [ [ id: 'all_groups', fold_group: 'all_groups', jackknife_experiment_sizes: groups.collect { group -> group[1].size() } ],
+                      groups.collectMany { group -> group[1] } ]
+                }
         } else {
             ch_jackknife_input = ch_rfnorm_xml
+                .map { meta, xmls ->
+                    def xml_list = [xmls].flatten()
+                    [ meta + [ jackknife_experiment_sizes: [ xml_list.size() ] ], xml_list ]
+                }
         }
 
         RNAFRAMEWORK_RFJACKKNIFE (
@@ -147,8 +161,11 @@ workflow FOLD_STRUCTURES {
     def ch_structextract    = channel.empty()
 
     if (!params.stop_after_jackknife) {
+        // Staged as an input so relative paths, containers and -resume all see the file itself.
+        def ch_fold_constraint = params.rffold_fold_constraint_file ? channel.value(file(params.rffold_fold_constraint_file, checkIfExists: true)) : channel.value([])
         RNAFRAMEWORK_RFFOLD (
-            ch_fold_for_rffold
+            ch_fold_for_rffold,
+            ch_fold_constraint
         )
         ch_fold_structures = RNAFRAMEWORK_RFFOLD.out.structures
         ch_shannon_wig     = RNAFRAMEWORK_RFFOLD.out.shannon_wig

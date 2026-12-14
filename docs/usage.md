@@ -251,7 +251,7 @@ For the full list of available options see the [rf-correlate documentation](http
 
 ### rf-fold
 
-`rf-fold` predicts RNA secondary structures from normalised reactivity profiles using ViennaRNA. The pipeline groups XMLs by `sample_group`, merging replicates, and folds them together. Dot-bracket output is the default; enable CT format with `--rffold_ct`.
+`rf-fold` predicts RNA secondary structures from normalised reactivity profiles using ViennaRNA. The pipeline groups XMLs by `sample_group`, merging replicates, and folds them together. Structures are written in dot-bracket; `--rffold_ct` also writes each one as a CT file.
 
 `--rffold_slope` and `--rffold_intercept` control how reactivity values are converted into folding constraints. Left unset, they are chosen automatically from the sample's `chemical`: DMS uses slope `3.0`/intercept `-0.6` and NAI uses `2.2`/`-0.6`, chosen with `rf-jackknife` over public datasets; 2A3 uses `1`/`-0.4` ([Marinus et al. 2021](https://doi.org/10.1093/nar/gkaa1255)); any other or unspecified chemical falls back to `1.8`/`-0.6`. Set either flag explicitly to override, or calibrate optimal values from your own data with `rf-jackknife` (see below); jackknife values take priority over both the flags and the chemical-based defaults.
 
