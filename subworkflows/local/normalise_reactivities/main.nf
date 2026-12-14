@@ -9,6 +9,7 @@ include {
     resolveRfNormScoreMethod
     resolveRfNormNormMethod
     resolveReferenceKey
+    normalisationGroupId
     isFourBaseDms
     exactUntreatedPairing
 } from '../utils_nfcore_rnastructurome_pipeline/main'
@@ -31,13 +32,13 @@ workflow NORMALISE_REACTIVITIES {
         )
         .map { _sample_id, meta, rc, rci -> [ meta, rc, rci ?: [] ] }
 
-    // Key every sample by its normalisation group (sample_group_replicate) and condition.
+    // Keep the group and replicate separate: joining with '_' can make distinct pairs identical.
     def ch_rc_by_group = ch_rc_with_rci
         .map { meta, rc, rci ->
             if (!meta.sample_group || !meta.replicate) {
                 error("Missing sample_group or replicate for sample '${meta.id}'. rf-norm requires both columns to pair samples safely.")
             }
-            def group     = "${meta.sample_group}_${meta.replicate}".toString()
+            def group     = [ meta.sample_group.toString(), meta.replicate.toString() ]
             def condition = (meta.condition ?: 'treated').toLowerCase()
             [ group, condition, meta, rc, rci ]
         }
@@ -189,7 +190,7 @@ workflow NORMALISE_REACTIVITIES {
             def fourBaseDms   = isFourBaseDms(base_meta)
             def normMethod = resolveRfNormNormMethod(scoringMethod, fourBaseDms)
             def gmeta = base_meta + [
-                id                    : group,
+                id                    : normalisationGroupId(group),
                 rfnorm_has_untreated  : hasUntreated,
                 rfnorm_has_denatured  : hasDenatured,
                 rfnorm_scoring_method : scoringMethod,
@@ -313,5 +314,5 @@ workflow NORMALISE_REACTIVITIES {
     xml         = ch_xml          // channel: [ val(meta), path(xml) ]
     plots       = ch_plots        // channel: [ val(meta), path(plots) ]
     rfnorm_log  = ch_rfnorm_log   // channel: [ val(meta), path(log) ]
-    norm_groups = ch_rc_by_group  // channel: [ group, condition, val(meta), path(rc), path(rci) ]
+    norm_groups = ch_rc_by_group  // channel: [ [sample_group, replicate], condition, val(meta), path(rc), path(rci) ]
 }
