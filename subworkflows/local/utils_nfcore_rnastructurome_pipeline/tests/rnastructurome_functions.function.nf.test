@@ -429,18 +429,6 @@ nextflow_function {
         then { assert function.success; assert function.result == 'A_rep_1' }
     }
 
-    test("normalisationGroupId distinguishes underscores in the replicate from the group boundary") {
-        function "normalisationGroupId"
-        when { function { """ input[0] = ['A', 'rep_1'] """ } }
-        then { assert function.success; assert function.result == 'A_rep%5F1'; assert function.result != 'A_rep_1' }
-    }
-
-    test("normalisationGroupId keeps literal escape sequences distinct") {
-        function "normalisationGroupId"
-        when { function { """ input[0] = ['A', 'rep%5F1'] """ } }
-        then { assert function.success; assert function.result == 'A_rep%255F1'; assert function.result != 'A_rep%5F1' }
-    }
-
     test("selectClosestControl preserves a structured group key when borrowing a control") {
         function "selectClosestControl"
         when { function { """ input[0] = 'untreated'; input[1] = ['A_x', 'rep_1']; input[2] = [ [ prefix: 1, same_replicate: false, control_group: ['A_y', '1'], rc: 'other.rc' ], [ prefix: 1, same_replicate: true, control_group: ['A_z', 'rep_1'], rc: 'matched.rc' ] ] """ } }

@@ -89,15 +89,16 @@
                 "anyOf": [
                     {
                         "type": "string",
-                        "pattern": "^\\S+$"
+                        "pattern": "^[^\\s_]+$"
                     },
                     {
                         "type": "integer"
                     }
                 ],
+                "errorMessage": "Replicate must be provided and cannot contain spaces or underscores",
                 "meta": ["replicate"],
                 "description": "Replicate identifier used by rf-norm pairing. Only samples with the same sample_group and replicate are normalised together.",
-                "help_text": "Populate this column for all rf-norm inputs. rf-norm will error if replicate is missing. Use a stable value such as rep1, rep2, or 1. Matching is exact after Nextflow converts the value to text."
+                "help_text": "Populate this column for all rf-norm inputs. rf-norm will error if replicate is missing. Use a stable value such as rep1, rep2, or 1; underscores are not allowed, as the output name joins sample_group and replicate with one. Matching is exact after Nextflow converts the value to text."
             }
         },
         "required": ["sample", "fastq_1", "sample_group", "condition", "replicate"]

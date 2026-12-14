@@ -234,58 +234,6 @@ nextflow_workflow {
         }
     }
 
-    test("Keeps colliding group names separate during exact control pairing") {
-
-        options "-stub"
-
-        when {
-            params {
-                outdir = "$outputDir"
-                fasta = "https://raw.githubusercontent.com/nf-core/test-datasets/rnastructurome/testdata/test_transcriptome/Homo_sapiens.GRCh38.ENST00000389680.fa"
-                exact_untreated_pairing = true
-                rfnorm_use_normfactor = false
-            }
-            workflow {
-                """
-                input[0] = Channel.of(
-                    [
-                        [ id:'group_underscore_treated', sample_id:'group_underscore_treated', principle:'MaP', organism:'Homo sapiens', single_end:true, sample_group:'A_rep', replicate:'1', condition:'treated' ],
-                        [ file(params.pipelines_testdata_base_path + 'rnastructurome/testdata/HEK293T_treated_r1.fastq.gz', checkIfExists: true) ]
-                    ],
-                    [
-                        [ id:'replicate_underscore_treated', sample_id:'replicate_underscore_treated', principle:'MaP', organism:'Homo sapiens', single_end:true, sample_group:'A', replicate:'rep_1', condition:'treated' ],
-                        [ file(params.pipelines_testdata_base_path + 'rnastructurome/testdata/HEK293T_treated_r1.fastq.gz', checkIfExists: true) ]
-                    ],
-                    [
-                        [ id:'replicate_underscore_untreated', sample_id:'replicate_underscore_untreated', principle:'MaP', organism:'Homo sapiens', single_end:true, sample_group:'A', replicate:'rep_1', condition:'untreated' ],
-                        [ file(params.pipelines_testdata_base_path + 'rnastructurome/testdata/HEK293T_untreated_r1.fastq.gz', checkIfExists: true) ]
-                    ],
-                    [
-                        [ id:'replicate_underscore_denatured', sample_id:'replicate_underscore_denatured', principle:'MaP', organism:'Homo sapiens', single_end:true, sample_group:'A', replicate:'rep_1', condition:'denatured' ],
-                        [ file(params.pipelines_testdata_base_path + 'rnastructurome/testdata/HEK293T_untreated_r1.fastq.gz', checkIfExists: true) ]
-                    ]
-                )
-                input[1] = false
-                """
-            }
-        }
-
-        then {
-            assert workflow.success
-            assert workflow.out.normalized_xml.size() == 2
-            def metas = workflow.out.normalized_xml.collect { entry -> entry[0] }
-            assert metas.collect { meta -> meta.id }.toSet() == ['A_rep_1', 'A_rep%5F1'] as Set
-            def treatedOnly = metas.find { meta -> meta.id == 'A_rep_1' }
-            assert treatedOnly.sample_group == 'A_rep' && treatedOnly.replicate == '1'
-            assert !treatedOnly.rfnorm_has_untreated && !treatedOnly.rfnorm_has_denatured
-            assert treatedOnly.rfnorm_scoring_method == 4
-            def withControls = metas.find { meta -> meta.id == 'A_rep%5F1' }
-            assert withControls.sample_group == 'A' && withControls.replicate == 'rep_1'
-            assert withControls.rfnorm_has_untreated && withControls.rfnorm_has_denatured
-            assert withControls.rfnorm_scoring_method == 3
-        }
-    }
-
     test("Selects RT-stop treated-only rf-norm defaults") {
 
         options "-stub"

@@ -47,7 +47,7 @@ or in a `params` file.
 | `fastq_2`      | no       | no                      | Read 2 FASTQ path for paired-end data.                                                                                  |
 | `sample_group` | yes      | yes                     | Group key used for control pairing in `rf-norm`.                                                                        |
 | `condition`    | yes      | yes                     | One of `treated`, `untreated`, `denatured`.                                                                             |
-| `replicate`    | yes      | yes                     | Replicate key used for control pairing in `rf-norm`.                                                                    |
+| `replicate`    | yes      | yes                     | Replicate key used for control pairing in `rf-norm`. Cannot contain underscores.                                        |
 | `method`       | yes      | no                      | Probing chemistry: `SHAPE` or `DMS`. Controls chemistry-specific defaults. Falls back to `--method`.                    |
 | `principle`    | yes      | no                      | Readout principle: `rt-stop` or `map`. Controls alignment, rf-count, and rf-norm defaults. Falls back to `--principle`. |
 | `chemical`     | no       | no                      | Probing reagent. Falls back to `--chemical`; if unset, rf-fold uses generic slope/intercept defaults.                   |
