@@ -234,6 +234,111 @@ nextflow_workflow {
         }
     }
 
+    test("Skips rf-normfactor when a reference mixes assays") {
+
+        options "-stub"
+
+        when {
+            params {
+                outdir = "$outputDir"
+                fasta = "https://raw.githubusercontent.com/nf-core/test-datasets/rnastructurome/testdata/test_transcriptome/Homo_sapiens.GRCh38.ENST00000389680.fa"
+
+            }
+            workflow {
+                """
+                input[0] = Channel.of(
+                    [
+                        [ id:'dms_treated', sample_id:'dms_treated', principle:'MaP', method:'DMS', organism:'Homo sapiens', single_end:true, sample_group:'dms_line', replicate:'1', condition:'treated' ],
+                        [ file(params.pipelines_testdata_base_path + 'rnastructurome/testdata/HEK293T_treated_r1.fastq.gz', checkIfExists: true) ]
+                    ],
+                    [
+                        [ id:'shape_treated', sample_id:'shape_treated', principle:'MaP', method:'SHAPE', organism:'Homo sapiens', single_end:true, sample_group:'shape_line', replicate:'1', condition:'treated' ],
+                        [ file(params.pipelines_testdata_base_path + 'rnastructurome/testdata/HEK293T_treated_r1.fastq.gz', checkIfExists: true) ]
+                    ]
+                )
+                input[1] = false
+                """
+            }
+        }
+
+        then {
+            assertAll(
+                { assert workflow.success },
+                { assert path("$metaDir/nextflow.log").text.contains("rf-normfactor is skipped") }
+            )
+        }
+    }
+
+    test("Fails when rf-normfactor is forced on for mixed assays") {
+
+        options "-stub"
+
+        when {
+            params {
+                outdir = "$outputDir"
+                fasta = "https://raw.githubusercontent.com/nf-core/test-datasets/rnastructurome/testdata/test_transcriptome/Homo_sapiens.GRCh38.ENST00000389680.fa"
+                rfnorm_use_normfactor = true
+            }
+            workflow {
+                """
+                input[0] = Channel.of(
+                    [
+                        [ id:'dms_treated', sample_id:'dms_treated', principle:'MaP', method:'DMS', organism:'Homo sapiens', single_end:true, sample_group:'dms_line', replicate:'1', condition:'treated' ],
+                        [ file(params.pipelines_testdata_base_path + 'rnastructurome/testdata/HEK293T_treated_r1.fastq.gz', checkIfExists: true) ]
+                    ],
+                    [
+                        [ id:'shape_treated', sample_id:'shape_treated', principle:'MaP', method:'SHAPE', organism:'Homo sapiens', single_end:true, sample_group:'shape_line', replicate:'1', condition:'treated' ],
+                        [ file(params.pipelines_testdata_base_path + 'rnastructurome/testdata/HEK293T_treated_r1.fastq.gz', checkIfExists: true) ]
+                    ]
+                )
+                input[1] = false
+                """
+            }
+        }
+
+        then {
+            assertAll(
+                { assert !workflow.success },
+                { assert path("$metaDir/nextflow.log").text.contains("would pool groups from different assays") }
+            )
+        }
+    }
+
+    test("Fails when a sample_group's replicates are different assays") {
+
+        options "-stub"
+
+        when {
+            params {
+                outdir = "$outputDir"
+                fasta = "https://raw.githubusercontent.com/nf-core/test-datasets/rnastructurome/testdata/test_transcriptome/Homo_sapiens.GRCh38.ENST00000389680.fa"
+                rfnorm_use_normfactor = false
+            }
+            workflow {
+                """
+                input[0] = Channel.of(
+                    [
+                        [ id:'rep1_dms', sample_id:'rep1_dms', principle:'MaP', method:'DMS', organism:'Homo sapiens', single_end:true, sample_group:'one_line', replicate:'1', condition:'treated' ],
+                        [ file(params.pipelines_testdata_base_path + 'rnastructurome/testdata/HEK293T_treated_r1.fastq.gz', checkIfExists: true) ]
+                    ],
+                    [
+                        [ id:'rep2_shape', sample_id:'rep2_shape', principle:'MaP', method:'SHAPE', organism:'Homo sapiens', single_end:true, sample_group:'one_line', replicate:'2', condition:'treated' ],
+                        [ file(params.pipelines_testdata_base_path + 'rnastructurome/testdata/HEK293T_treated_r1.fastq.gz', checkIfExists: true) ]
+                    ]
+                )
+                input[1] = false
+                """
+            }
+        }
+
+        then {
+            assertAll(
+                { assert !workflow.success },
+                { assert path("$metaDir/nextflow.log").text.contains("sample_group 'one_line' has replicates from different references or assays") }
+            )
+        }
+    }
+
     test("Selects RT-stop treated-only rf-norm defaults") {
 
         options "-stub"

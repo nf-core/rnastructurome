@@ -232,6 +232,15 @@ def validateInputSamplesheet(input) {
         error("Please check input samplesheet -> Multiple runs of a sample must be of the same datatype i.e. single-end or paired-end: ${metas[0].id}")
     }
 
+    // Rows sharing a sample name are merged into one sample, so all but sample_id (the run name) must agree.
+    def fields = metas.collectMany { meta -> meta.keySet() as List }.unique() - ['sample_id']
+    def conflicting = fields.findAll { field ->
+        metas.collect { meta -> hasMetadataValue(meta[field]) ? normaliseMetadataValue(meta[field]) : '' }.unique().size() > 1
+    }
+    if (conflicting) {
+        error("Rows for sample '${metas[0].id}' disagree on ${conflicting.sort().join(', ')}. Rows that share a sample name are merged as runs of one sample, so give different samples different names.")
+    }
+
     return [ metas[0], fastqs ]
 }
 // Tools credited in the MultiQC methods section, in pipeline order. Citation and reference live in one
@@ -445,13 +454,22 @@ def allReferencesUseNcbiRoute(samplesheetPath, schemaPath) {
 
 // Collect a queue channel of [key, value] pairs into a single value channel holding
 // a [key: value] map (last write wins on duplicate keys). Empty input yields [:].
-def collectToMap(ch_keyed) {
+def collectToMap(ch_keyed, String label = 'reference') {
     // .collect() on an empty channel emits nothing; ifEmpty keeps the result a real
     // (reusable value) map so downstream .combine() isn't silently emptied (e.g. no --gtf).
     ch_keyed
         .map { key, value -> [ (key): value ] }
         .collect()
-        .map { entries -> entries.inject([:]) { acc, entry -> acc + entry } }
+        .map { entries ->
+            entries.inject([:]) { acc, entry ->
+                // Two sources for one key would otherwise resolve to whichever arrived last.
+                def dup = entry.keySet().find { key -> acc.containsKey(key) }
+                if (dup) {
+                    error("Two ${label} files resolved for reference '${dup}'. Give one source per reference.")
+                }
+                acc + entry
+            }
+        }
         .ifEmpty([:])
 }
 
@@ -1022,6 +1040,39 @@ def isFourBaseDms(meta) {
         (meta.principle ?: '').toLowerCase() == 'map' &&
         (meta.method ?: '').toLowerCase() == 'dms' &&
         meta.pH && (meta.pH as Double) >= 8.0
+}
+
+// The settings rf-normfactor scores with, so samples pooled into one set of factors must share them.
+def normfactorAssay(meta) {
+    def method = (meta.method ?: '').toString().toLowerCase()
+    return [
+        principle    : (meta.principle ?: '').toString().toLowerCase(),
+        method       : method,
+        chemical     : (meta.chemical ?: '').toString().toLowerCase(),
+        dms_ph8      : method == 'dms' && meta.pH != null && meta.pH.toString().trim() && (meta.pH as Double) >= 8.0,
+        four_base_dms: isFourBaseDms(meta) as Boolean
+    ]
+}
+
+// The reference and assay of a replicate, so replicates folded together must share them.
+def foldAssay(meta) {
+    return [
+        reference: resolveReferenceKey(meta),
+        principle: (meta.principle ?: '').toString().toLowerCase(),
+        method   : (meta.method ?: '').toString().toLowerCase(),
+        chemical : (meta.chemical ?: '').toString().toLowerCase()
+    ]
+}
+
+// Lists each distinct assay among [id, assay] pairs with its ids, or returns null when they all agree.
+def describeAssayConflict(List idAssays) {
+    def byAssay = idAssays.groupBy { pair -> pair[1] }
+    if (byAssay.size() < 2) {
+        return null
+    }
+    return byAssay.collect { assay, pairs ->
+        "${assay.collect { k, v -> "${k}=${v}" }.join(', ')} (${pairs.collect { pair -> pair[0] }.sort().join(', ')})"
+    }.sort().join('; ')
 }
 
 // Runs on the resolved per-sample metadata, before any task, since rf-norm -4d would only fail mid-run.

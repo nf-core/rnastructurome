@@ -171,9 +171,16 @@ workflow PREPARE_REFERENCES {
 
         // NCBI references get their annotation from NCBI_GTF's synthetic GTF (already run above);
         // ENSEMBL_GTF.out.not_found is silently dropped since those organisms have a GTF via NCBI_GTF.
+        // A local GTF for the same reference wins, so the synthetic one never replaces the user's.
+        def ch_ncbi_gtf = NCBI_GTF.out.gtf
+            .map { meta, gtf -> [ meta.id.toString(), meta, gtf ] }
+            .join(ch_reference_gtf_local.map { meta, _gtf -> [ meta.id.toString(), true ] }, remainder: true)
+            // A local-only key comes back as [key, null, true], so check the size before reading the NCBI side.
+            .filter { entry -> entry.size() == 4 && entry[1] && !entry[3] }
+            .map { entry -> [ entry[1], entry[2] ] }
         ch_all_reference_gtf = ch_reference_gtf_local
             .mix(ENSEMBL_GTF.out.gtf)
-            .mix(NCBI_GTF.out.gtf)
+            .mix(ch_ncbi_gtf)
     }
 
     // Strip regex/shell-unsafe characters from transcript_id/gene_id (e.g. yeast tRNA IDs like
@@ -249,8 +256,8 @@ workflow PREPARE_REFERENCES {
         .mix(FASTA_SORT_NCBI.out.fasta)
         .map { meta, fasta -> [ meta.id.toString(), [meta, fasta] ] }
     def ch_reference_gtf_keyed   = ch_all_reference_gtf.map { meta, gtf -> [ meta.id.toString(), [meta, gtf] ] }
-    def ch_reference_fasta_map   = collectToMap(ch_reference_fasta_keyed)
-    def ch_reference_gtf_map     = collectToMap(ch_reference_gtf_keyed)
+    def ch_reference_fasta_map   = collectToMap(ch_reference_fasta_keyed, 'FASTA')
+    def ch_reference_gtf_map     = collectToMap(ch_reference_gtf_keyed, 'GTF')
 
     // Genome FASTA map for STAR index building: Ensembl species use ENSEMBL_GENOME's soft-masked genome;
     // NCBI species (no introns) use the sorted NCBI FASTA (must be sorted/uncompressed — STAR/samtools

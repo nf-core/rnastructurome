@@ -39,6 +39,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A sample whose profiles cover no `rf-eval` reference structure now gets an empty `rf-eval` table instead of failing the run.
 - `rf-jackknife` now weights every reference structure equally and tests the whole slope and intercept ranges. It used to weight references by their ID order in a multi-reference call, and its default grid stopped at slope 4.8 and intercept -0.2; the RNA Framework update fixes both ([dincarnato/RNAFramework#101](https://github.com/dincarnato/RNAFramework/issues/101)).
 - Species in an EnsemblGenomes collection directory (for example most fungi) are now found when resolving a genome or GTF; before, only species directly under a division were.
+- Rows that share a `sample` name, which are merged as runs of one sample, must now agree on every column but `sample_id`. Before, only single- versus paired-end was checked, and the merged sample silently took the first row's metadata.
+- `rf-normfactor` no longer pools groups from different assays (principle, method, chemical, or DMS at pH 8 and above) for one reference into one set of factors. Before, the first group sorted by file name set the scoring for all of them. Such a reference is now normalised group by group, with a warning, and `--rfnorm_use_normfactor true` stops the run instead.
+- A `sample_group` whose replicates come from different references or assays now stops the run before `rf-fold`. Before, they were folded together under the first replicate's metadata.
+- A local `--gtf` is no longer replaced by the synthetic GTF made for an NCBI FASTA of the same reference. Two FASTA or GTF files for one reference now stop the run, where before the last one to arrive was used.
+- `--rffold_ct` now writes CT files to `fold/<group>/ct/` alongside the dot-bracket, which `rf-fold` always writes. Before, `rf-fold -ct` replaced the dot-bracket, so RDAT conversion, structure plots and R2DT found no structures.
+- `--rfjackknife_only_common` no longer drops every transcript: `rf-jackknife` now gets one folder per `rf-norm` group, instead of one per XML file.
 
 ### `Parameters`
 

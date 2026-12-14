@@ -13,6 +13,7 @@ process RNAFRAMEWORK_RFFOLD {
     output:
     tuple val(meta), path("${prefix}_fold/"), emit: structures
     tuple val(meta), path("${prefix}_fold_publish/dotbracket/*"), emit: dotbracket, optional: true
+    tuple val(meta), path("${prefix}_fold_publish/ct/*.ct"), emit: ct, optional: true
     tuple val(meta), path("${prefix}_fold_publish/structures/*"), emit: structure_plots, optional: true
     tuple val(meta), path("${prefix}_fold_publish/summaries/*"), emit: summaries, optional: true
     tuple val(meta), path("${prefix}_fold_publish/dotplot/*"), emit: dotplot, optional: true
@@ -34,6 +35,8 @@ process RNAFRAMEWORK_RFFOLD {
     def in_m          = (args =~ /-in\s+(\S+)/)
     def slope_log     = sl_m ? sl_m[0][1] : 'not set'
     def intercept_log = in_m ? in_m[0][1] : 'not set'
+    // rf-fold always writes dot-bracket, which every downstream step reads; CT copies are added on request.
+    def write_ct      = task.ext.write_ct ? 'true' : 'false'
     """
     export TERM="\${TERM:-xterm}"
     ${perlEnvCleanup}
@@ -136,6 +139,13 @@ process RNAFRAMEWORK_RFFOLD {
 
     rffold_publish.sh ${prefix}_fold ${prefix}_fold_publish
 
+    if [[ "${write_ct}" == "true" ]]; then
+        mkdir -p ${prefix}_fold_publish/ct
+        find ${prefix}_fold/dotbracket -maxdepth 1 -name '*.db' -type f | while IFS= read -r db; do
+            b2ct < "\${db}" > "${prefix}_fold_publish/ct/\$(basename "\${db}" .db).ct"
+        done
+    fi
+
     # Published dot plots keep pairs at >=10% probability (-log10 p <= 1); mv replaces the hard link, so ${prefix}_fold keeps every pair
     if [[ -d ${prefix}_fold_publish/dotplot ]]; then
         find ${prefix}_fold_publish/dotplot -name '*.dp' -type f | while IFS= read -r dp; do
@@ -153,5 +163,6 @@ process RNAFRAMEWORK_RFFOLD {
     touch ${prefix}_fold/rffold.log ${prefix}_fold/dotbracket/example.db ${prefix}_fold/shannon/example.wig
 
     rffold_publish.sh ${prefix}_fold ${prefix}_fold_publish
+    ${task.ext.write_ct ? "mkdir -p ${prefix}_fold_publish/ct && touch ${prefix}_fold_publish/ct/example.ct" : ''}
     """
 }

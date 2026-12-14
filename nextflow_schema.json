@@ -875,7 +875,7 @@
                 },
                 "rffold_ct": {
                     "type": "boolean",
-                    "description": "Write CT format structures with rf-fold (`-ct`). Disabled by default to keep dot-bracket output.",
+                    "description": "Also write each predicted structure as a CT file, in `fold/<group>/ct/`. Dot-bracket is always written, as the downstream steps read it.",
                     "default": false
                 },
                 "rffold_window": {

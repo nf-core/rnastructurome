@@ -279,6 +279,7 @@ The headline number is the pairwise correlation (here Pearson 0.765 between the 
   - `structures/r2dt.log`: log of transcripts drawn/skipped by R2DT.
   - `rdat/<transcript>.rdat`: RDAT-format file (compatible with RMDB) which summarises results (sequence, dot-bracket notation, reactivities) and key parameters for how it was produced.
   - `dp/<transcript>.dp`: The `rf-fold` dot plot, keeping pairs at 10% probability or above: the transcript length, a header line, then one row per base pair (`i`, `j`, 1-based, and `-log10` of the pairing probability). These pairs are the ones drawn in the `.bp` files below. Written unless `--skip_rffold_dotplot` is set.
+  - `ct/<transcript>.ct`: The predicted structure as a CT (connectivity table) file, converted from the dot-bracket with ViennaRNA `b2ct`. Written with `--rffold_ct`.
   - `shannon/<transcript>.wig`: Per-transcript Shannon entropy in transcript coordinates. These are merged into the genome or transcript-coordinate BigWigs below.
   - `rffold.log`: Raw `rf-fold` console output.
 - `fold/genome_bp/`
