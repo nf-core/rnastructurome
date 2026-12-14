@@ -974,12 +974,9 @@ def sharedGroupPrefixLength(String a, String b) {
     return mismatch < 0 ? pairs.size() : mismatch
 }
 
-// Output IDs retain the usual sample_group_replicate spelling unless the replicate needs escaping.
-// With no literal '_' in the encoded replicate, the last '_' is always the component boundary.
-// Escape '%' first so a literal escape sequence cannot collide with an encoded underscore.
+// The schema bans '_' in replicate, so the last '_' always splits the two parts.
 def normalisationGroupId(List group) {
-    def replicate = group[1].toString().replace('%', '%25').replace('_', '%5F')
-    return "${group[0]}_${replicate}".toString()
+    return "${group[0]}_${group[1]}".toString()
 }
 
 // A tie at the same replicate is fatal: guessing would silently change the normalisation.
