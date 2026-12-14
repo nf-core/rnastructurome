@@ -339,6 +339,40 @@ nextflow_workflow {
         }
     }
 
+    test("Stages the rf-count mask and rf-fold constraint files as task inputs") {
+
+        options "-stub"
+
+        when {
+            params {
+                outdir = "$outputDir"
+                fasta = "https://raw.githubusercontent.com/nf-core/test-datasets/rnastructurome/testdata/test_transcriptome/Homo_sapiens.GRCh38.ENST00000389680.fa"
+                rfcount_mask_file = "$outputDir/mask.bed"
+                rffold_fold_constraint_file = "$outputDir/constraint.db"
+            }
+            workflow {
+                """
+                new File(params.rfcount_mask_file).text = 'ENST00000389680\\t0\\t10\\n'
+                new File(params.rffold_fold_constraint_file).text = '>ENST00000389680\\n.\\n'
+                input[0] = Channel.of(
+                    [
+                        [ id:'hek_treated', sample_id:'hek_treated', principle:'MaP', method:'DMS', organism:'Homo sapiens', single_end:true, sample_group:'hek', replicate:'1', condition:'treated' ],
+                        [ file(params.pipelines_testdata_base_path + 'rnastructurome/testdata/HEK293T_treated_r1.fastq.gz', checkIfExists: true) ]
+                    ]
+                )
+                input[1] = false
+                """
+            }
+        }
+
+        then {
+            assertAll(
+                { assert workflow.success },
+                { assert workflow.trace.succeeded().any { task -> task.name.contains('RNAFRAMEWORK_RFFOLD') } }
+            )
+        }
+    }
+
     test("Selects RT-stop treated-only rf-norm defaults") {
 
         options "-stub"

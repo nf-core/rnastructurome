@@ -161,8 +161,11 @@ workflow FOLD_STRUCTURES {
     def ch_structextract    = channel.empty()
 
     if (!params.stop_after_jackknife) {
+        // Staged as an input so relative paths, containers and -resume all see the file itself.
+        def ch_fold_constraint = params.rffold_fold_constraint_file ? channel.value(file(params.rffold_fold_constraint_file, checkIfExists: true)) : channel.value([])
         RNAFRAMEWORK_RFFOLD (
-            ch_fold_for_rffold
+            ch_fold_for_rffold,
+            ch_fold_constraint
         )
         ch_fold_structures = RNAFRAMEWORK_RFFOLD.out.structures
         ch_shannon_wig     = RNAFRAMEWORK_RFFOLD.out.shannon_wig

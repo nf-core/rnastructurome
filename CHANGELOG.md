@@ -45,6 +45,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A local `--gtf` is no longer replaced by the synthetic GTF made for an NCBI FASTA of the same reference. Two FASTA or GTF files for one reference now stop the run, where before the last one to arrive was used.
 - `--rffold_ct` now writes CT files to `fold/<group>/ct/` alongside the dot-bracket, which `rf-fold` always writes. Before, `rf-fold -ct` replaced the dot-bracket, so RDAT conversion, structure plots and R2DT found no structures.
 - `--rfjackknife_only_common` no longer drops every transcript: `rf-jackknife` now gets one folder per `rf-norm` group, instead of one per XML file.
+- `--rfcount_mask_file` and `--rffold_fold_constraint_file` are now staged as task inputs. Before, their paths were written into the command, so relative paths and files outside the container failed, and `-resume` missed a changed file at the same path.
+- RDAT files now follow RDAT 0.34: they start with `RDAT_VERSION`, their data rows are `REACTIVITY:1` and `REACTIVITY_ERROR:1` to match `ANNOTATION_DATA:1`, and values are tab-separated. RDAT readers such as RMDB's `rdat_kit` skipped the old unindexed `REACTIVITY` rows.
+- `--rfnorm_norm_independent` with `rf-normfactor` factors no longer stops `rf-norm`: `rf-normfactor` now also reports one factor per base then, and 90% winsorising factors are passed per base as `A:x:y`. Before, per-base factors were only made for four-base DMS.
 
 ### `Parameters`
 

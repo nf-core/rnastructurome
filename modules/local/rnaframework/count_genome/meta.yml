@@ -41,6 +41,10 @@ input:
         description: Genome reference FASTA file
         pattern: "*.{fa,fasta,fa.gz,fasta.gz}"
         ontologies: []
+  - mask_file:
+      type: file
+      description: Optional rf-count mask file (--mask-file); pass [] for none
+      ontologies: []
 output:
   rc:
     - - meta:

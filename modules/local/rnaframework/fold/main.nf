@@ -9,6 +9,7 @@ process RNAFRAMEWORK_RFFOLD {
 
     input:
     tuple val(meta), path(xml, stageAs: "input*/*")
+    path(constraint_file)
 
     output:
     tuple val(meta), path("${prefix}_fold/"), emit: structures
@@ -25,6 +26,7 @@ process RNAFRAMEWORK_RFFOLD {
 
     script:
     def args = task.ext.args ?: ''
+    def constraint_arg = constraint_file ? "-c ${constraint_file}" : ''
     prefix   = task.ext.prefix ?: "${meta.id}"
     def isArm64 = ((System.properties['os.arch'] ?: '').toLowerCase() in ['aarch64', 'arm64'])
     // Only clear conflicting Perl env vars in container mode — in conda mode these vars
@@ -100,6 +102,7 @@ process RNAFRAMEWORK_RFFOLD {
         -o ${prefix}_fold \\
         -ow \\
         ${args} \\
+        ${constraint_arg} \\
         experiment*/ 2>&1 | tee -a "\${log_tmp}"
 
     # Strip ANSI colour codes and collapse \\r-terminated progress-bar updates into real newlines,

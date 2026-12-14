@@ -10,6 +10,7 @@ process RNAFRAMEWORK_RFCOUNT_GENOME {
     input:
     tuple val(meta), path(bam), path(bai)
     tuple val(meta_ref), path(fasta)
+    path(mask_file)
 
     output:
     tuple val(meta), path("*_rfcount_genome/*.rc"), emit: rc, optional: true
@@ -24,6 +25,7 @@ process RNAFRAMEWORK_RFCOUNT_GENOME {
 
     script:
     def args   = task.ext.args ?: ''
+    def mask_arg = mask_file ? "--mask-file ${mask_file}" : ''
     def prefix = task.ext.prefix ?: "${meta.id}"
     def outdir = "${prefix}_rfcount_genome"
     // Mirrors the -m (mutation mode) decision in conf/modules.config, so the summary parser knows
@@ -46,6 +48,7 @@ process RNAFRAMEWORK_RFCOUNT_GENOME {
         -o ${outdir} \\
         -ow \\
         ${args} \\
+        ${mask_arg} \\
         "${bam}" 2>&1 | tee "\${rfcount_log_tmp}"
     pipeline_statuses=( "\${PIPESTATUS[@]}" )
     rfcount_status="\${pipeline_statuses[0]}"

@@ -13,6 +13,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from xml.etree import ElementTree
 
+RDAT_VERSION = "0.34"
+
 
 SCORING_LABELS: dict[str, str] = {
     "1": "Ding",
@@ -180,24 +182,26 @@ def write_rdat(out_path: Path, record: RdatRecord) -> None:
     length = len(record.rna_sequence)
 
     def fmt(values: list[float | None]) -> str:
-        return " ".join("NaN" if v is None else f"{v:.6g}" for v in values)
+        return "\t".join("NaN" if v is None else f"{v:.6g}" for v in values)
 
     padded_reactivities = list(record.reactivities) + [None] * max(
         0, length - len(record.reactivities)
     )
 
+    # RDAT 0.34: a version header, and data rows indexed to match their ANNOTATION_DATA rows.
     with out_path.open("wt", encoding="utf-8") as fh:
+        fh.write(f"RDAT_VERSION\t{RDAT_VERSION}\n")
         fh.write(f"NAME\t{record.transcript_id}\n")
         fh.write(f"SEQUENCE\t{record.rna_sequence}\n")
         fh.write(f"STRUCTURE\t{record.dot_bracket}\n")
         if record.modifier:
             fh.write(f"ANNOTATION_DATA:1\tmodifier:{record.modifier}\n")
-        fh.write(f"REACTIVITY\t{fmt(padded_reactivities[:length])}\n")
+        fh.write(f"REACTIVITY:1\t{fmt(padded_reactivities[:length])}\n")
         if record.reactivity_errors is not None:
             padded_errors = list(record.reactivity_errors) + [None] * max(
                 0, length - len(record.reactivity_errors)
             )
-            fh.write(f"REACTIVITY_ERROR\t{fmt(padded_errors[:length])}\n")
+            fh.write(f"REACTIVITY_ERROR:1\t{fmt(padded_errors[:length])}\n")
         for comment in record.comments:
             fh.write(f"COMMENT\t{comment}\n")
 
