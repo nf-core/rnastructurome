@@ -774,8 +774,8 @@ def filterSummaryParams(summaryParams, transcriptome) {
     }
 }
 
-def addModuleOptionsSummary(summaryParams, transcriptome) {
-    def sampleMetadata = parseInputSamplesheetMetadata(params.input)
+def addModuleOptionsSummary(summaryParams, transcriptome, sampleMetas) {
+    def sampleMetadata = summariseSamplesheetMetadata(sampleMetas)
     def moduleOptions = buildModuleOptionsSummary(sampleMetadata, transcriptome)
     if (moduleOptions.isEmpty()) {
         return summaryParams
@@ -783,68 +783,25 @@ def addModuleOptionsSummary(summaryParams, transcriptome) {
     summaryParams + ['Module options': moduleOptions]
 }
 
-def parseInputSamplesheetMetadata(inputPath) {
-    if (!inputPath) {
-        return [principles: [], conditions: [], methods: [], adapter_5p: [], adapter_3p: []]
+// Reuse the metadata parsed during initialisation: CSV quoting has already been handled there.
+def summariseSamplesheetMetadata(List sampleMetas) {
+    def valuesFor = { field ->
+        sampleMetas.collect { meta -> meta[field] }
+            .findAll { value -> hasMetadataValue(value) }
+            .collect { value -> value.toString().trim() }
+            .unique()
     }
-
-    def inputFile = file(inputPath.toString())
-    if (!inputFile.exists()) {
-        return [principles: [], conditions: [], methods: [], adapter_5p: [], adapter_3p: []]
-    }
-
-    def lines = inputFile.readLines().findAll { line -> line?.trim() }
-    if (lines.size() < 2) {
-        return [principles: [], conditions: [], methods: [], adapter_5p: [], adapter_3p: []]
-    }
-
-    def header = lines[0].split(',', -1)*.trim()
-    def principleIdx = header.indexOf('principle')
-    def conditionIdx = header.indexOf('condition')
-    def methodIdx = header.indexOf('method')
-    def adapter5pIdx = header.indexOf('adapter_5p')
-    def adapter3pIdx = header.indexOf('adapter_3p')
-    def pHIdx = header.indexOf('pH')
-
-    def principles = []
-    def conditions = []
-    def methods = []
-    def adapter5p = []
-    def adapter3p = []
-    def pHs = []
-
-    lines.drop(1).each { line ->
-        def fields = line.split(',', -1)
-        def pH = (pHIdx >= 0 && pHIdx < fields.size() && fields[pHIdx]?.trim()) ? fields[pHIdx].trim() : params.pH
-        pHs << (pH != null ? (pH as Double) : null)
-        if (principleIdx >= 0 && principleIdx < fields.size()) {
-            def value = fields[principleIdx]?.trim()
-            if (value) principles << value
-        }
-        if (conditionIdx >= 0 && conditionIdx < fields.size()) {
-            def value = fields[conditionIdx]?.trim()
-            if (value) conditions << value
-        }
-        if (methodIdx >= 0 && methodIdx < fields.size()) {
-            def value = fields[methodIdx]?.trim()
-            if (value) methods << value
-        }
-        if (adapter5pIdx >= 0 && adapter5pIdx < fields.size()) {
-            def value = fields[adapter5pIdx]?.trim()
-            if (value) adapter5p << value
-        }
-        if (adapter3pIdx >= 0 && adapter3pIdx < fields.size()) {
-            def value = fields[adapter3pIdx]?.trim()
-            if (value) adapter3p << value
-        }
+    def pHs = sampleMetas.collect { meta ->
+        def pH = hasMetadataValue(meta.pH) ? meta.pH : params.pH
+        pH != null ? (pH as Double) : null
     }
 
     [
-        principles: principles.unique(),
-        conditions: conditions.collect { condition -> condition.toLowerCase() }.unique(),
-        methods   : methods.unique(),
-        adapter_5p: adapter5p.unique(),
-        adapter_3p: adapter3p.unique(),
+        principles: valuesFor.call('principle'),
+        conditions: valuesFor.call('condition').collect { condition -> condition.toLowerCase() }.unique(),
+        methods   : valuesFor.call('method'),
+        adapter_5p: valuesFor.call('adapter_5p'),
+        adapter_3p: valuesFor.call('adapter_3p'),
         // The summary is per run, so it reports pH >= 8 settings only when every sample is at pH >= 8.
         pH        : pHs && !pHs.contains(null) ? pHs.min() : null
     ]

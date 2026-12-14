@@ -74,33 +74,68 @@ nextflow_function {
         then { assert function.success }
     }
 
-    test("parseInputSamplesheetMetadata reads pH from the samplesheet") {
-        function "parseInputSamplesheetMetadata"
+    test("summariseSamplesheetMetadata uses the lowest parsed pH") {
+        function "summariseSamplesheetMetadata"
         when {
             function {
                 """
-                def sheet = new File("$outputDir/ph.csv")
-                sheet.text = 'sample,fastq_1,method,principle,condition,pH\\ns1,r1.fq.gz,DMS,MaP,treated,8.5\\ns2,r2.fq.gz,DMS,MaP,untreated,9\\n'
-                input[0] = sheet.toString()
+                input[0] = [[method: 'DMS', principle: 'MaP', condition: 'treated', pH: 8.5],
+                            [method: 'DMS', principle: 'MaP', condition: 'untreated', pH: 9]]
                 """
             }
         }
         then { assert function.success; assert function.result.pH == 8.5 }
     }
 
-    test("parseInputSamplesheetMetadata falls back to --pH for a sample with no pH") {
-        function "parseInputSamplesheetMetadata"
+    test("summariseSamplesheetMetadata falls back to --pH for a sample with no pH") {
+        function "summariseSamplesheetMetadata"
         when {
             params { pH = 8.2 }
             function {
                 """
-                def sheet = new File("$outputDir/ph.csv")
-                sheet.text = 'sample,fastq_1,method,principle,condition,pH\\ns1,r1.fq.gz,DMS,MaP,treated,\\ns2,r2.fq.gz,DMS,MaP,untreated,9\\n'
-                input[0] = sheet.toString()
+                input[0] = [[method: 'DMS', principle: 'MaP', condition: 'treated', pH: ''],
+                            [method: 'DMS', principle: 'MaP', condition: 'untreated', pH: 9]]
                 """
             }
         }
         then { assert function.success; assert function.result.pH == 8.2 }
+    }
+
+    test("summariseSamplesheetMetadata preserves commas and quotes in decoded fields") {
+        function "summariseSamplesheetMetadata"
+        when {
+            function {
+                """
+                input[0] = [[principle: 'MaP', condition: 'TREATED', method: 'DMS', pH: 8.5,
+                             adapter_3p: 'ACGT,TGCA', adapter_5p: 'AC"GT'],
+                            [principle: 'MaP', condition: 'treated', method: 'DMS', pH: 9,
+                             adapter_3p: 'ACGT,TGCA', adapter_5p: []]]
+                """
+            }
+        }
+        then {
+            assert function.success
+            assert function.result == [principles: ['MaP'], conditions: ['treated'], methods: ['DMS'],
+                                       adapter_3p: ['ACGT,TGCA'], adapter_5p: ['AC"GT'], pH: 8.5]
+        }
+    }
+
+    test("summariseSamplesheetMetadata retains unknown pH when no fallback is supplied") {
+        function "summariseSamplesheetMetadata"
+        when {
+            params { pH = null }
+            function { """ input[0] = [[pH: 9], [pH: null]] """ }
+        }
+        then { assert function.success; assert function.result.pH == null }
+    }
+
+    test("summariseSamplesheetMetadata handles an empty sample list") {
+        function "summariseSamplesheetMetadata"
+        when { function { """ input[0] = [] """ } }
+        then {
+            assert function.success
+            assert function.result == [principles: [], conditions: [], methods: [], adapter_3p: [], adapter_5p: [], pH: null]
+        }
     }
 
     test("strandFilterExpression keeps read1-sense alignments for second-strand libraries") {
