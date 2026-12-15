@@ -49,11 +49,12 @@ Contributors: @Vicbeg, @pmb59.
 - `--rfjackknife_only_common` no longer drops every transcript: `rf-jackknife` now gets one folder per `rf-norm` group, instead of one per XML file.
 - `--rfcount_mask_file` and `--rffold_fold_constraint_file` are now staged as task inputs. Before, their paths were written into the command, so relative paths and files outside the container failed, and `-resume` missed a changed file at the same path.
 - RDAT files now follow RDAT 0.34: they start with `RDAT_VERSION`, their data rows are `REACTIVITY:1` and `REACTIVITY_ERROR:1` to match `ANNOTATION_DATA:1`, and values are tab-separated. RDAT readers such as RMDB's `rdat_kit` skipped the old unindexed `REACTIVITY` rows.
+- `--rfnorm_nan` is now checked as an integer at launch. Before, a value that was not a number passed validation and stopped the run with `For input string`.
 - `--rfnorm_norm_independent` with `rf-normfactor` factors no longer stops `rf-norm`: `rf-normfactor` now also reports one factor per base then, and 90% winsorising factors are passed per base as `A:x:y`. Before, per-base factors were only made for four-base DMS.
 
 ### `Parameters`
 
-Boolean options that were on by default are renamed so that every boolean defaults to `false`; the behaviour of a run with default settings does not change. Runs that set one of the old names must use the new name, inverted.
+Most boolean options that were on by default are renamed so that they default to `false`; the behaviour of a run with default settings does not change. Runs that set one of the old names must use the new name, inverted.
 
 | Old parameter                    | New parameter                            |
 | -------------------------------- | ---------------------------------------- |

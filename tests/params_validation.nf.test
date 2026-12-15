@@ -1,0 +1,21 @@
+nextflow_pipeline {
+
+    name "Test pipeline parameter validation"
+    script "../main.nf"
+    tag "pipeline"
+
+    test("-profile test rejects a non-integer --rfnorm_nan at launch") {
+
+        when {
+            params {
+                outdir     = "$outputDir"
+                rfnorm_nan = 'abc'
+            }
+        }
+
+        then {
+            assert workflow.failed
+            assert (workflow.stdout + workflow.stderr).any { it.contains('--rfnorm_nan (abc): Value is [string] but should be [integer]') }
+        }
+    }
+}
