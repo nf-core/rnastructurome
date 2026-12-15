@@ -36,6 +36,10 @@ process ENSEMBL_GENOME {
     """
 
     stub:
+    // A species named not_on_ensembl stands in for one Ensembl lacks, so stub tests reach the NCBI fallback
+    if (ensembl_species == 'not_on_ensembl') {
+        return "touch ${meta.id}.not_found"
+    }
     """
     touch ${meta.id}.genome.fa
     printf '%s\\n' \

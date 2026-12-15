@@ -178,21 +178,27 @@ workflow PREPARE_REFERENCES {
             // A local-only key comes back as [key, null, true], so check the size before reading the NCBI side.
             .filter { entry -> entry.size() == 4 && entry[1] && !entry[3] }
             .map { entry -> [ entry[1], entry[2] ] }
+        // A genome that fell back to NCBI takes NCBI's annotation, as an Ensembl GTF names another assembly's sequences
+        def ch_ensembl_gtf = ENSEMBL_GTF.out.gtf
+            .map { meta, gtf -> [ meta.id.toString(), meta, gtf ] }
+            .join(ch_ensembl_not_found.map { meta, _not_found -> [ meta.id.toString(), true ] }, remainder: true)
+            .filter { entry -> entry.size() == 4 && entry[1] && !entry[3] }
+            .map { entry -> [ entry[1], entry[2] ] }
         ch_all_reference_gtf = ch_reference_gtf_local
-            .mix(ENSEMBL_GTF.out.gtf)
+            .mix(ch_ensembl_gtf)
             .mix(ch_ncbi_gtf)
     }
 
     // Strip regex/shell-unsafe characters from transcript_id/gene_id (e.g. yeast tRNA IDs like
     // tK(UUU)K) that hang RNAframework's XML parser; single source feeding ch_reference_gtf_map.
-    // Only organisms in idSanitizeOrganisms() need the ID fix; gzipped GTFs also go through, as it writes plain text for gffread and STAR.
+    // Only organisms in idSanitizeOrganisms(), whose FASTA is sanitised too, get the ID fix; other gzipped GTFs are only written out as plain text for gffread and STAR.
     def gtf_sanitize_branches = ch_all_reference_gtf.branch { meta, gtf ->
         needs_sanitize: meta.organism in idSanitizeOrganisms() || gtf.name.endsWith('.gz')
         clean:          true
     }
 
     GTF_SANITIZE (
-        gtf_sanitize_branches.needs_sanitize
+        gtf_sanitize_branches.needs_sanitize.map { meta, gtf -> [ meta, gtf, meta.organism in idSanitizeOrganisms() ] }
     )
     ch_all_reference_gtf = GTF_SANITIZE.out.gtf.mix(gtf_sanitize_branches.clean)
 

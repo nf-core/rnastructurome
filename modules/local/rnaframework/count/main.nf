@@ -35,6 +35,10 @@ process RNAFRAMEWORK_RFCOUNT {
     """
     # rf-count runs samtools once per FASTA entry, so keep only references with at least ${min_reads} read(s).
     samtools idxstats "${bam}" | awk '\$3 >= ${min_reads} { print \$1 }' > covered_refs.txt
+    if [[ ! -s covered_refs.txt ]]; then
+        echo "[RNAFRAMEWORK_RFCOUNT] No transcript in sample '${prefix}' has the ${min_reads} reads needed for a value in rf-norm or rf-normfactor (the lower of --rfnorm_nan and --rfnorm_normfactor_min_coverage). Sequence it deeper, lower those thresholds, or leave it out of the samplesheet." >&2
+        exit 1
+    fi
     awk 'NR == FNR { keep[\$1]; next } /^>/ { p = (substr(\$1, 2) in keep) } p' covered_refs.txt "${fasta}" > covered.fa
     FASTA_PATH="covered.fa"
 
