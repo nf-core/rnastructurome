@@ -788,6 +788,51 @@ nextflow_function {
         then { assert function.success; assert function.result == [] }
     }
 
+    test("parseFastqcSummary reads a zip that is not on the local file system") {
+        function "parseFastqcSummary"
+        when {
+            function {
+                """
+                def inner = File.createTempFile('remote_fastqc', '.zip')
+                new java.util.zip.ZipOutputStream(inner.newOutputStream()).with { zos ->
+                    zos.putNextEntry(new java.util.zip.ZipEntry('remote_fastqc/summary.txt'))
+                    zos.write("FAIL\\tAdapter Content\\tremote.fastq.gz\\n".bytes)
+                    zos.closeEntry()
+                    zos.close()
+                }
+                // A path inside another zip stands in for an S3 or GCS work directory: readable as a stream, not by local file name
+                def outer = File.createTempFile('workdir', '.zip')
+                new java.util.zip.ZipOutputStream(outer.newOutputStream()).with { zos ->
+                    zos.putNextEntry(new java.util.zip.ZipEntry('remote_fastqc.zip'))
+                    zos.write(inner.bytes)
+                    zos.closeEntry()
+                    zos.close()
+                }
+                def fs = java.nio.file.FileSystems.newFileSystem(outer.toPath(), [:])
+                input[0] = fs.getPath('/remote_fastqc.zip')
+                input[1] = ['Adapter Content']
+                """
+            }
+        }
+        then { assert function.success; assert function.result == [ 'Adapter Content' ] }
+    }
+
+    test("validateInputSamplesheet merges runs whose pH differs only in how it is written") {
+        function "validateInputSamplesheet"
+        when {
+            function {
+                """
+                input[0] = [
+                    'S1',
+                    [ [ id: 'S1', sample_id: 'run1', single_end: true, pH: 8 ], [ id: 'S1', sample_id: 'run2', single_end: true, pH: 8.0 ] ],
+                    [ [ 'run1.fastq.gz' ], [ 'run2.fastq.gz' ] ]
+                ]
+                """
+            }
+        }
+        then { assert function.success; assert function.result[0].sample_id == 'run1' }
+    }
+
     test("qcCheck returns a PASS row without warning when the check passes") {
         function "qcCheck"
         when {

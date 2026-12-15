@@ -17,7 +17,8 @@ nextflow_process {
                 """
                 input[0] = Channel.of([
                     [ id:'saccharomyces_cerevisiae', organism:'saccharomyces_cerevisiae' ],
-                    file("${projectDir}/modules/local/gtf/sanitize/tests/fixtures/unsanitized.gtf", checkIfExists: true)
+                    file("${projectDir}/modules/local/gtf/sanitize/tests/fixtures/unsanitized.gtf", checkIfExists: true),
+                    true
                 ])
                 """
             }
@@ -36,6 +37,32 @@ nextflow_process {
                     assert gtfText.startsWith('#!genome-build R64\n')
                 },
                 { assert process.out.versions_python[0][1] == 'python' && process.out.versions_python[0][2] }
+            )
+        }
+    }
+
+    test("decompresses a gzipped GTF without rewriting its IDs") {
+
+        when {
+            process {
+                """
+                def gz = file("\${workDir}/unsanitized.gtf.gz")
+                new java.util.zip.GZIPOutputStream(gz.newOutputStream()).withStream { out ->
+                    out << file("${projectDir}/modules/local/gtf/sanitize/tests/fixtures/unsanitized.gtf", checkIfExists: true).bytes
+                }
+                input[0] = Channel.of([ [ id:'homo_sapiens', organism:'homo_sapiens' ], gz, false ])
+                """
+            }
+        }
+
+        then {
+            assertAll(
+                { assert process.success },
+                {
+                    def gtfText = path(process.out.gtf[0][1]).text
+                    assert gtfText.contains('transcript_id "tK(UUU)K_tRNA"')
+                    assert gtfText.contains('gene_id "YNL042W-B"')
+                }
             )
         }
     }

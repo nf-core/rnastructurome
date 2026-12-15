@@ -179,6 +179,10 @@ workflow PIPELINE_COMPLETION {
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 */
 def normaliseMetadataValue(value) {
+    // Numbers compare by value, so a pH of 8 and 8.0 agree
+    if (value instanceof Number) {
+        return new BigDecimal(value.toString()).stripTrailingZeros().toPlainString()
+    }
     return value.toString().trim().toLowerCase()
 }
 
@@ -576,7 +580,11 @@ def parseRfcountSummaryRow(summaryFile) {
 
 // Names of the allowlisted modules a FastQC zip's summary.txt marks FAIL (WARN and absent modules are ignored)
 def parseFastqcSummary(zipFile, List<String> allowlist, minQualityFailReadsPct = 0) {
-    def zip = new java.util.zip.ZipFile(zipFile.toString())
+    // ZipFile opens local files only, and a zip in an S3 or GCS work directory is not one
+    def local = java.nio.file.Files.createTempFile('fastqc', '.zip')
+    local.toFile().deleteOnExit()
+    zipFile.withInputStream { input -> java.nio.file.Files.copy(input, local, java.nio.file.StandardCopyOption.REPLACE_EXISTING) }
+    def zip = new java.util.zip.ZipFile(local.toFile())
     def entry = zip.entries().find { e -> e.name.endsWith('/summary.txt') }
     if (!entry) {
         zip.close()
@@ -1372,7 +1380,7 @@ def rfevalStatsMultiqc(rows) {
 def parseRfcorrelateMatrix(matrixFile) {
     def lines = matrixFile.readLines().findAll { line -> line.trim() }
     if (lines.size() < 2) {
-        return [ replicates: 0, mean_corr: 0, min_corr: 0 ]
+        return [ replicates: 0, pairs: 0, mean_corr: 0, min_corr: 0 ]
     }
     def labels = lines[0].split(',').drop(1)
     def values = []
@@ -1387,11 +1395,12 @@ def parseRfcorrelateMatrix(matrixFile) {
         }
     }
     if (!values) {
-        return [ replicates: labels.size(), mean_corr: 0, min_corr: 0 ]
+        return [ replicates: labels.size(), pairs: 0, mean_corr: 0, min_corr: 0 ]
     }
     def mean = values.sum() / values.size()
     [
         replicates: labels.size(),
+        pairs     : values.size(),
         mean_corr : (Math.round(mean * 1000) / 1000.0),
         min_corr  : (Math.round(values.min() * 1000) / 1000.0)
     ]

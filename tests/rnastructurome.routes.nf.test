@@ -127,4 +127,38 @@ nextflow_workflow {
             )
         }
     }
+
+    test("Takes NCBI's annotation for a genome that falls back to NCBI, even when Ensembl has a GTF") {
+
+        options "-stub"
+
+        when {
+            params {
+                outdir       = "$outputDir"
+                fasta        = null
+                gtf          = null
+                count_genome = false
+            }
+            workflow {
+                """
+                input[0] = Channel.of(
+                    [
+                        [ id:'workflow_rtstop', sample_id:'workflow_rtstop', principle:'RT-stop', organism:'Not on Ensembl', single_end:true, sample_group:'workflow_line', replicate:'rep1', condition:'treated' ],
+                        [ file(params.pipelines_testdata_base_path + 'rnastructurome/testdata/HEK293T_untreated_r1.fastq.gz', checkIfExists: true) ]
+                    ]
+                )
+                input[1] = false
+                """
+            }
+        }
+
+        then {
+            def versions = path("${outputDir}/pipeline_info/nf_core_rnastructurome_software_mqc_versions.yml").text
+            assertAll(
+                { assert workflow.success },
+                { assert versions.contains('NCBI_GTF') },
+                { assert versions.contains('GFFREAD') }
+            )
+        }
+    }
 }

@@ -8,7 +8,7 @@ process GTF_SANITIZE {
         : 'quay.io/biocontainers/python:3.12.12'}"
 
     input:
-    tuple val(meta), path(gtf)
+    tuple val(meta), path(gtf), val(rewrite_ids)
 
     output:
     tuple val(meta), path("${meta.id}.sanitized.gtf"), emit: gtf
@@ -16,7 +16,7 @@ process GTF_SANITIZE {
 
     script:
     """
-    python3 - "${gtf}" "${meta.id}.sanitized.gtf" <<'PY'
+    python3 - "${gtf}" "${meta.id}.sanitized.gtf" "${rewrite_ids}" <<'PY'
 import gzip
 import re
 import sys
@@ -42,13 +42,14 @@ def sanitize_line(line):
 
 input_path = Path(sys.argv[1])
 output_path = Path(sys.argv[2])
+rewrite_ids = sys.argv[3] == "true"
 changed = 0
 with _open(input_path, "rt") as fin, output_path.open("wt", encoding="utf-8") as fout:
     for line in fin:
         if line.startswith("#"):
             fout.write(line)
             continue
-        new_line = sanitize_line(line)
+        new_line = sanitize_line(line) if rewrite_ids else line
         if new_line != line:
             changed += 1
         fout.write(new_line)

@@ -1,6 +1,4 @@
-//
 // QC gate: checks reads, alignments, reactivity signal and replicate agreement, and reports each check as PASS, WARN or FAIL
-//
 
 include { QC_DMS_SIGNAL     } from '../../../modules/local/qc/dms_signal/main'
 include { SAMTOOLS_COVERAGE } from '../../../modules/nf-core/samtools/coverage/main'
@@ -129,6 +127,17 @@ workflow QC_GATE {
             rows
         }
 
+    // rf-norm may borrow another group's control, but these checks compare only within a group, so say when one has none
+    def ch_no_untreated_rows = ch_rfcount_treated
+        .map { group, _row, _err -> [ group, true ] }
+        .join(ch_rfcount_untreated.map { group, _row, _err -> [ group, true ] }, remainder: true)
+        .filter { _group, treated, untreated -> treated && !untreated }
+        .combine(ch_rfcount_untreated.count())
+        .filter { _group, _treated, _untreated, untreated_samples -> untreated_samples > 0 }
+        .map { group, _treated, _untreated, _untreated_samples ->
+            qcCheck('Untreated control', group, false, 'no untreated sample with this sample_group and replicate, so the untreated background, mutation rate and DMS signal checks were not run', false)
+        }
+
     // DMS below pH 8 modifies A and C, so they must carry more treated mutations than G and U
     def ch_rc_by_group = ch_rfcount_rc
         .filter { meta, _rc -> meta.sample_group && meta.replicate }
@@ -171,18 +180,26 @@ workflow QC_GATE {
             if (err) {
                 return qcCheck(check, subject, false, "could not read the rf-correlate matrix: ${err}", false)
             }
+            if (!stats.pairs) {
+                return qcCheck(check, subject, false, 'no replicate pair could be compared, as rf-correlate gave NaN for every pair', false)
+            }
             qcCheck(check, subject, stats.min_corr >= params.qc_min_correlation, "lowest pairwise correlation ${stats.min_corr} (minimum ${params.qc_min_correlation})")
         }
 
     // Under --qc_gate stop the first FAIL ends the run, after it is recorded in pipeline_info/qc_gate/qc_gate_failed.tsv
     def stopOnFail = qcGateMode() == 'stop'
     def ch_rows = ch_fastqc_rows
-        .mix(ch_mapped_rows, ch_depth_rows, ch_signal_rows, ch_dms_rows, ch_correlation_rows)
+        .mix(ch_mapped_rows, ch_depth_rows, ch_signal_rows, ch_no_untreated_rows, ch_dms_rows, ch_correlation_rows)
         .map { row ->
             if (stopOnFail && row[2] == 'FAIL') {
                 def failed = file("${params.outdir}/pipeline_info/qc_gate/qc_gate_failed.tsv")
-                failed.parent.mkdirs()
-                failed << row.join('\t') + '\n'
+                // A storage error here must not hide the QC failure; S3 and GCS cannot append, so the file is written whole
+                try {
+                    failed.parent.mkdirs()
+                    failed.text = row.join('\t') + '\n'
+                } catch (Exception e) {
+                    log.warn("[QC gate] Could not write ${failed}: ${e.message}")
+                }
                 error("[QC gate] ${row[0]} failed for ${row[1]}: ${row[3]}. Use --qc_gate warn to finish the run and report it instead.")
             }
             row

@@ -178,7 +178,7 @@ Other parameters worth knowing about:
 
 `--rfcount_primary_only` restricts counting to alignments marked as primary. This is most relevant when the aligner emits multiple records per read, such as STAR multimappers or Bowtie2 `--bowtie_all`/`-k` output; otherwise a read can contribute to more than one locus or transcript. For Bowtie v1 `--bowtie_all`, use `--bowtie_all false` and `--bowtie_k` if you need stricter one-alignment-per-read reporting.
 
-rf-count skips transcripts with fewer reads than the lower of `--rfnorm_nan` and `--rfnorm_normfactor_min_coverage`, except with `--count_genome true`.
+rf-count skips transcripts with fewer reads than the lower of `--rfnorm_nan` and `--rfnorm_normfactor_min_coverage`, except with `--count_genome true`. A sample with no transcript that deep stops the run.
 
 `--rfcount_map_max_coverage` downsamples MaP reads on very deep transcripts (`20000` works well; the minimum is `1000`). Leave it unset for small RNAs, as it drops reads that start near the 3′ end. It is ignored with `--count_genome true`.
 
@@ -269,7 +269,7 @@ For the full list of available options see the [rf-fold documentation](https://r
 
 The QC gate reports each check as PASS, WARN or FAIL in `pipeline_info/qc_gate/qc_gate_report.tsv` and the MultiQC report. `--qc_gate` is `warn` (the default, report only), `stop` (end the run at the first FAIL) or `off`.
 
-Checks that can FAIL: post-trim FastQC (read 1), mapped reads under `--qc_min_mapped_pct` (default `60`) % (mean depth under `--qc_min_mean_depth`, default `100`, for viral genomes or with `--qc_gate_on_depth`), the DMS A+C signal, and replicate correlation under `--qc_min_correlation` (default `0.5`). The other `--qc_*` parameters tune these and a few warning-only checks.
+Checks that can FAIL: post-trim FastQC (read 1), mapped reads under `--qc_min_mapped_pct` (default `60`) % (mean depth under `--qc_min_mean_depth`, default `100`, for viral genomes or with `--qc_gate_on_depth`), the DMS A+C signal, and replicate correlation under `--qc_min_correlation` (default `0.5`). The other `--qc_*` parameters tune these and a few warning-only checks. A correlation that is NaN for every replicate pair warns instead of failing. The untreated-based checks compare samples within one `sample_group` and `replicate`, so a treated group with no untreated sample of its own gets a warning, even where rf-norm borrows another group's control.
 
 ### Genome-browser tracks
 
