@@ -114,7 +114,7 @@
                     "python": "3.12.12"
                 },
                 "Workflow": {
-                    "nf-core/rnastructurome": "v1.2.0"
+                    "nf-core/rnastructurome": "v2.0.0"
                 }
             },
             [
