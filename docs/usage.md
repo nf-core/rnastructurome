@@ -375,6 +375,7 @@ rfcount_trim_5prime: 2
 # use 2-8% normalisation instead of the default box-plot
 rfnorm_norm_method: 1
 ```
+
 To have an AI agent set up and run the pipeline, the [ClawBio](https://github.com/ClawBio/ClawBio) skill [`nfcore-rnastructurome-wrapper`](https://github.com/ClawBio/ClawBio/tree/main/skills/nfcore-rnastructurome-wrapper) writes the samplesheet, params file and command from a description of the experiment, and afterwards reports control pairing and the QC gate.
 
 ## Reproducibility
