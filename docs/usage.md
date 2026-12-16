@@ -261,7 +261,7 @@ Per-position Shannon entropy is computed alongside the predicted structure, givi
 
 Once structures are folded, the pipeline draws reactivity-coloured 2D structure diagrams using [R2DT](https://github.com/RNAcentral/R2DT) where a template exists (rRNA, snRNA, tRNA, and other well-characterised RNA families). All folded RNAs will also be folded with ViennaRNA's `RNAplot`. R2DT is only available under a container profile (`docker`, `singularity`, `apptainer`); under `conda` or `mamba` all diagrams fall back to `RNAplot`.
 
-The partition-function dot-plot (turned off with `--skip_rffold_dotplot`) records base-pairing probabilities across the whole structural ensemble. The pipeline converts these into base-pair (`.bp`) arc files and, together with the reactivity and Shannon-entropy profiles, exports them as genome-browser tracks; see [Genome-browser tracks](#genome-browser-tracks) for more information on this process. Each sample group's folded structures are also compiled with their rf-norm reactivities into RMDB-compatible **RDAT** files, recording the sequence, dot-bracket structure, reactivity values, and the parameters used to produce them.
+The partition-function dot-plot (turned off with `--skip_rffold_dotplot`) records base-pairing probabilities across the whole structural ensemble. The pipeline converts these into base-pair (`.bp`) arc files and, together with the reactivity and Shannon-entropy profiles, exports them as genome-browser tracks; see [Genome-browser tracks](#genome-browser-tracks) for more information on this process. Each sample group's folded structures are also compiled with their rf-norm reactivities into RMDB-compatible **RDAT** files, recording the sequence, dot-bracket structure, reactivity values, and the parameters used to produce them. A transcript's RDAT and dot plot open together in [RFviewJS](https://github.com/dincarnato/RFviewJS) (v1.2.2 or later), which draws the structure coloured by reactivity with its base-pairing probabilities.
 
 For the full list of available options see the [rf-fold documentation](https://rnaframework-docs.readthedocs.io/en/latest/rf-fold/). Any flag not exposed as a pipeline parameter can be passed directly via `ext.args` in a custom config.
 
@@ -375,6 +375,7 @@ rfcount_trim_5prime: 2
 # use 2-8% normalisation instead of the default box-plot
 rfnorm_norm_method: 1
 ```
+To have an AI agent set up and run the pipeline, the [ClawBio](https://github.com/ClawBio/ClawBio) skill [`nfcore-rnastructurome-wrapper`](https://github.com/ClawBio/ClawBio/tree/main/skills/nfcore-rnastructurome-wrapper) writes the samplesheet, params file and command from a description of the experiment, and afterwards reports control pairing and the QC gate.
 
 ## Reproducibility
 
