@@ -1003,7 +1003,7 @@
                     "default": 60.0,
                     "minimum": 0,
                     "maximum": 100,
-                    "description": "Minimum % of reads mapped per sample (samtools flagstat, after deduplication)."
+                    "description": "Minimum % of reads mapped per sample: uniquely plus multi-mapped reads from the STAR log on the genome route, samtools flagstat after deduplication on the transcriptome route."
                 },
                 "qc_min_mean_depth": {
                     "type": "number",

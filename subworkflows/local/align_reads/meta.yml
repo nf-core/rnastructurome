@@ -94,6 +94,10 @@ output:
       type: channel
       description: |
         samtools flagstat output after deduplication. Structure: [ val(meta), path(flagstat) ]
+  - star_log_final:
+      type: channel
+      description: |
+        STAR Log.final.out per sample (genome route only). Structure: [ val(meta), path(log) ]
   - multiqc_files:
       type: channel
       description: |

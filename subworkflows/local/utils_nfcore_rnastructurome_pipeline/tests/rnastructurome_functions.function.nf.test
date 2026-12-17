@@ -518,6 +518,24 @@ nextflow_function {
         then { assert function.success; assert function.result == 85.00 }
     }
 
+    test("parseStarLogMappedPct adds uniquely and multi-mapped reads from a STAR log") {
+        function "parseStarLogMappedPct"
+        when {
+            function {
+                """
+                def log = File.createTempFile('sample', '.Log.final.out')
+                log.text = '''                          Number of input reads |\t13421000
+                        Uniquely mapped reads % |\t83.46%
+             % of reads mapped to multiple loci |\t14.69%
+             % of reads mapped to too many loci |\t0.02%
+'''
+                input[0] = log
+                """
+            }
+        }
+        then { assert function.success; assert function.result == 98.15 }
+    }
+
     test("isSmallReference is true for a viral-sized FASTA") {
         function "isSmallReference"
         when {

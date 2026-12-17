@@ -6,6 +6,7 @@ include {
     isSmallReference
     parseCoverageMeanDepth
     parseFlagstatMappedPct
+    parseStarLogMappedPct
     parseRfcountSummaryRow
     parseRfcorrelateMatrix
     fastqcGateFails
@@ -18,7 +19,7 @@ workflow QC_GATE {
 
     take:
     ch_fastqc_post_zip      // channel: [ val(meta), path(zips) ], post-trim FastQC
-    ch_flagstat             // channel: [ val(meta), path(flagstat) ], after deduplication
+    ch_mapped_stats         // channel: [ val(meta), path(stats) ], STAR Log.final.out on the genome route, samtools flagstat after deduplication on the transcriptome route
     ch_bam_bai              // channel: [ val(meta), path(bam), path(bai) ], after deduplication
     ch_reference_fasta_map  // channel: value map of reference key to [ meta, fasta ]
     ch_rfcount_summary      // channel: [ val(meta), path(summary.tsv) ]
@@ -55,16 +56,19 @@ workflow QC_GATE {
     }
 
     // Mapped %, except on viral genomes and under --qc_gate_on_depth, where the reference holds only part of the library
-    def ch_mapped_rows = ch_flagstat
+    // STAR leaves unmapped reads out of its BAM, so flagstat would always say 100% there: STAR samples use its log
+    def ch_mapped_rows = ch_mapped_stats
         .combine(ch_reference_fasta_map)
-        .filter { meta, _flagstat, ref_map -> !params.qc_gate_on_depth && !isSmallReference(meta, ref_map) }
-        .map { meta, flagstat, _ref_map ->
+        .filter { meta, _stats, ref_map -> !params.qc_gate_on_depth && !isSmallReference(meta, ref_map) }
+        .map { meta, stats, _ref_map ->
             def subject = meta.id.toString()
-            def (pct, err) = qcRead { parseFlagstatMappedPct(flagstat) }
+            def fromStar = stats.name.endsWith('Log.final.out')
+            def source = fromStar ? 'the STAR log' : 'samtools flagstat'
+            def (pct, err) = qcRead { fromStar ? parseStarLogMappedPct(stats) : parseFlagstatMappedPct(stats) }
             if (err) {
-                return qcCheck('Mapped reads', subject, false, "could not read samtools flagstat: ${err}", false)
+                return qcCheck('Mapped reads', subject, false, "could not read ${source}: ${err}", false)
             }
-            qcCheck('Mapped reads', subject, pct >= params.qc_min_mapped_pct, "${pct}% mapped (minimum ${params.qc_min_mapped_pct}%)")
+            qcCheck('Mapped reads', subject, pct >= params.qc_min_mapped_pct, "${pct}% mapped, from ${source} (minimum ${params.qc_min_mapped_pct}%)")
         }
 
     SAMTOOLS_COVERAGE (

@@ -15,10 +15,12 @@ input:
       type: channel
       description: |
         Post-trim FastQC zips. Structure: [ val(meta), path(zips) ]
-  - ch_flagstat:
+  - ch_mapped_stats:
       type: channel
       description: |
-        samtools flagstat after deduplication. Structure: [ val(meta), path(flagstat) ]
+        Mapped-read statistics: STAR Log.final.out on the genome route (STAR writes no unmapped
+        reads to its BAM), samtools flagstat after deduplication on the transcriptome route.
+        Structure: [ val(meta), path(stats) ]
   - ch_bam_bai:
       type: channel
       description: |

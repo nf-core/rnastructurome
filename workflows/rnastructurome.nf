@@ -338,7 +338,7 @@ workflow RNASTRUCTUROME {
     if (qcGateMode() != 'off') {
         QC_GATE (
             FASTQ_QC_TRIM.out.fastqc_post_zip,
-            ALIGN_READS.out.flagstat_post,
+            transcriptome ? ALIGN_READS.out.flagstat_post : ALIGN_READS.out.star_log_final,
             ch_markdup_bam_bai,
             ch_reference_fasta_map,
             ch_rfcount_summary,

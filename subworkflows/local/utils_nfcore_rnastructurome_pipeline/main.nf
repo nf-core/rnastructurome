@@ -561,6 +561,22 @@ def parseFlagstatMappedPct(flagstatFile) {
     pctMatch.group(1) as double
 }
 
+// Reads mapped to one or several loci, as % of input reads, from a STAR Log.final.out
+def parseStarLogMappedPct(logFile) {
+    def lines = logFile.readLines()
+    Math.round((starLogPct(lines, 'Uniquely mapped reads %', logFile) + starLogPct(lines, '% of reads mapped to multiple loci', logFile)) * 100) / 100.0d
+}
+
+// One percentage field of a STAR Log.final.out, by its label
+def starLogPct(lines, label, logFile) {
+    def line = lines.find { l -> l.trim().startsWith(label) }
+    def match = line ? (line =~ /\|\s*([\d.]+)%/) : null
+    if (!match?.find()) {
+        error("Could not parse '${label}' from STAR log: ${logFile}")
+    }
+    match.group(1) as double
+}
+
 // Per-base shares and pct_mutated from an rf-count summary TSV (8 columns for MaP, 6 for RT-stop, where pct_mutated is null)
 def parseRfcountSummaryRow(summaryFile) {
     def summaryLines = summaryFile.readLines().findAll { line -> line?.trim() }
