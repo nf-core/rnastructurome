@@ -88,6 +88,7 @@ process R2DT {
     r2dt_colour_svg.py \\
         --svg-dir       r2dt_raw/results/svg \\
         --xml-search-dir . \\
+        --json-dir      r2dt_raw/results/json \\
         --out-dir       ${prefix}_r2dt \\
         2>&1 | tee -a ${prefix}_r2dt.log
 
@@ -115,7 +116,7 @@ process R2DT {
     prefix = task.ext.prefix ?: "${meta.id}"
     """
     mkdir -p ${prefix}_r2dt
-    touch ${prefix}_r2dt/stub_URS000035F234.svg
+    touch ${prefix}_r2dt/stub_URS000035F234.svg ${prefix}_r2dt/stub_URS000035F234.json
     echo "stub_URS000035F234" > r2dt_drawn_ids.txt
     echo "[R2DT] Extracted 1/1 sequences for template search" > ${prefix}_r2dt.log
     echo "[R2DT colour] 1 SVGs coloured, 0 skipped (no reactivity data or empty SVG)" >> ${prefix}_r2dt.log

@@ -79,20 +79,13 @@ workflow PIPELINE_INITIALISATION {
         before_text,
         after_text,
         command,
-        false
+        null
     )
 
     // Check config provided to the pipeline
     UTILS_NFCORE_PIPELINE (
         nextflow_cli_args
     )
-
-    if (params.skip_markdup != null) {
-        log.warn "--skip_markdup is deprecated and will be removed in a future release; use --markdup instead."
-    }
-    if (params.fuzzy_untreated_pairing != null) {
-        log.warn "--fuzzy_untreated_pairing is deprecated and will be removed in a future release; use --exact_untreated_pairing instead."
-    }
 
     if (params.cutadapt_discard_untrimmed && params.cutadapt_quality_only) {
         error("--cutadapt_discard_untrimmed needs adapter trimming, so it cannot be combined with --cutadapt_quality_only (every read would be discarded).")
@@ -168,7 +161,7 @@ workflow PIPELINE_COMPLETION {
                 plaintext_email,
                 outdir,
                 monochrome_logs,
-                multiqc_reports.getVal(),
+                multiqc_reports.isBound() ? multiqc_reports.getVal() : [],
             )
         }
 
@@ -186,6 +179,10 @@ workflow PIPELINE_COMPLETION {
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 */
 def normaliseMetadataValue(value) {
+    // Numbers compare by value, so a pH of 8 and 8.0 agree
+    if (value instanceof Number) {
+        return new BigDecimal(value.toString()).stripTrailingZeros().toPlainString()
+    }
     return value.toString().trim().toLowerCase()
 }
 
@@ -239,6 +236,15 @@ def validateInputSamplesheet(input) {
         error("Please check input samplesheet -> Multiple runs of a sample must be of the same datatype i.e. single-end or paired-end: ${metas[0].id}")
     }
 
+    // Rows sharing a sample name are merged into one sample, so all but sample_id (the run name) must agree.
+    def fields = metas.collectMany { meta -> meta.keySet() as List }.unique() - ['sample_id']
+    def conflicting = fields.findAll { field ->
+        metas.collect { meta -> hasMetadataValue(meta[field]) ? normaliseMetadataValue(meta[field]) : '' }.unique().size() > 1
+    }
+    if (conflicting) {
+        error("Rows for sample '${metas[0].id}' disagree on ${conflicting.sort().join(', ')}. Rows that share a sample name are merged as runs of one sample, so give different samples different names.")
+    }
+
     return [ metas[0], fastqs ]
 }
 // Tools credited in the MultiQC methods section, in pipeline order. Citation and reference live in one
@@ -279,16 +285,16 @@ def pipelineToolReferences(transcriptome) {
         [ when: true,
           cite: 'RNAFramework (Incarnato et al. 2018)',
           ref : '<li>Incarnato D, et al. (2018). RNA Framework: an all-in-one toolkit for the analysis of RNA structures and post-transcriptional modifications. Nucleic Acids Research, 46(W1), W121–W127. doi: 10.1093/nar/gky486</li>' ],
-        [ when: params.four_base_dms as Boolean,
+        [ when: !(params.skip_four_base_dms as Boolean),
           cite: 'four-base DMS analysis (Mitchell et al. 2023)',
           ref : '<li>Mitchell D, et al. (2023). Mutation signature filtering enables high-fidelity RNA structure probing at all four nucleobases with DMS. Nucleic Acids Research, 51(16), 8744–8757. doi: 10.1093/nar/gkad522</li>' ],
         [ when: !params.stop_after_jackknife,
           cite: 'ViennaRNA (Lorenz et al. 2011)',
           ref : '<li>Lorenz R, et al. (2011). ViennaRNA Package 2.0. Algorithms for Molecular Biology, 6, 26. doi: 10.1186/1748-7188-6-26</li>' ],
-        [ when: !params.stop_after_jackknife && params.rffold_use_alifold,
+        [ when: !params.stop_after_jackknife && !params.skip_rffold_alifold,
           cite: 'RNAalifold (Bernhart et al. 2008)',
           ref : '<li>Bernhart SH, et al. (2008). RNAalifold: improved consensus structure prediction for RNA alignments. BMC Bioinformatics, 9, 474. doi: 10.1186/1471-2105-9-474</li>' ],
-        [ when: !params.stop_after_jackknife && params.r2dt,
+        [ when: !params.stop_after_jackknife && !params.skip_r2dt,
           cite: 'R2DT (Sweeney et al. 2021)',
           ref : '<li>Sweeney BA, et al. (2021). R2DT is a framework for predicting and visualising RNA secondary structure using templates. Nature Communications, 12(1), 3494. doi: 10.1038/s41467-021-23555-5</li>' ],
         [ when: !params.stop_after_jackknife,
@@ -452,13 +458,22 @@ def allReferencesUseNcbiRoute(samplesheetPath, schemaPath) {
 
 // Collect a queue channel of [key, value] pairs into a single value channel holding
 // a [key: value] map (last write wins on duplicate keys). Empty input yields [:].
-def collectToMap(ch_keyed) {
+def collectToMap(ch_keyed, String label = 'reference') {
     // .collect() on an empty channel emits nothing; ifEmpty keeps the result a real
     // (reusable value) map so downstream .combine() isn't silently emptied (e.g. no --gtf).
     ch_keyed
         .map { key, value -> [ (key): value ] }
         .collect()
-        .map { entries -> entries.inject([:]) { acc, entry -> acc + entry } }
+        .map { entries ->
+            entries.inject([:]) { acc, entry ->
+                // Two sources for one key would otherwise resolve to whichever arrived last.
+                def dup = entry.keySet().find { key -> acc.containsKey(key) }
+                if (dup) {
+                    error("Two ${label} files resolved for reference '${dup}'. Give one source per reference.")
+                }
+                acc + entry
+            }
+        }
         .ifEmpty([:])
 }
 
@@ -513,6 +528,166 @@ def parseFlagstatMappedReads(flagstatFile) {
     (mappedLine.tokenize()[0]) as long
 }
 
+// A FASTA under 1 MB with at most 12 records is a viral genome, checked on read depth instead of mapped %
+def isSmallReference(meta, refMap) {
+    def fasta = refMap[resolveReferenceKey(meta)][1]
+    fasta.size() < 1_000_000 && fasta.readLines().count { line -> line.startsWith('>') } <= 12
+}
+
+// Length-weighted mean depth over the whole reference from samtools coverage, plus the least-covered contig and its depth
+def parseCoverageMeanDepth(coverageFile) {
+    def rows = coverageFile.readLines().findAll { line -> line && !line.startsWith('#') }.collect { line -> line.split('\t') }
+    if (!rows) {
+        error("Could not parse any contig from samtools coverage file: ${coverageFile}")
+    }
+    def lengths = rows.collect { row -> ((row[2] as long) - (row[1] as long) + 1) as double }
+    def total = lengths.sum() as double
+    def overall = [ lengths, rows ].transpose().sum { pair -> pair[0] * (pair[1][6] as double) } / total
+    def lowest = rows.min { row -> row[6] as double }
+    [ Math.round(overall * 100) / 100.0d, lowest[0], lowest[6] as double ]
+}
+
+def parseFlagstatMappedPct(flagstatFile) {
+    def mappedLine = flagstatFile.readLines().find { line ->
+        line ==~ /^\d+\s+\+\s+\d+\s+mapped\s+\(.*/
+    }
+    if (!mappedLine) {
+        error("Could not parse mapped read percentage from flagstat file: ${flagstatFile}")
+    }
+    def pctMatch = (mappedLine =~ /\(([\d.]+)%/)
+    if (!pctMatch.find()) {
+        error("Could not parse mapped read percentage from flagstat file: ${flagstatFile}")
+    }
+    pctMatch.group(1) as double
+}
+
+// Reads mapped to one or several loci, as % of input reads, from a STAR Log.final.out
+def parseStarLogMappedPct(logFile) {
+    def lines = logFile.readLines()
+    Math.round((starLogPct(lines, 'Uniquely mapped reads %', logFile) + starLogPct(lines, '% of reads mapped to multiple loci', logFile)) * 100) / 100.0d
+}
+
+// One percentage field of a STAR Log.final.out, by its label
+def starLogPct(lines, label, logFile) {
+    def line = lines.find { l -> l.trim().startsWith(label) }
+    def match = line ? (line =~ /\|\s*([\d.]+)%/) : null
+    if (!match?.find()) {
+        error("Could not parse '${label}' from STAR log: ${logFile}")
+    }
+    match.group(1) as double
+}
+
+// Per-base shares and pct_mutated from an rf-count summary TSV (8 columns for MaP, 6 for RT-stop, where pct_mutated is null)
+def parseRfcountSummaryRow(summaryFile) {
+    def summaryLines = summaryFile.readLines().findAll { line -> line?.trim() }
+    if (summaryLines.size() < 2) {
+        error("Could not parse rf-count summary TSV: ${summaryFile}")
+    }
+    def fields = summaryLines[1].split('\t')
+    def isMap = fields.size() >= 8
+    [
+        pct_a       : (isMap ? fields[4] : fields[2]) as double,
+        pct_c       : (isMap ? fields[5] : fields[3]) as double,
+        pct_g       : (isMap ? fields[6] : fields[4]) as double,
+        pct_u       : (isMap ? fields[7] : fields[5]) as double,
+        pct_mutated : (isMap && fields[3] != 'NA') ? (fields[3] as double) : null
+    ]
+}
+
+// Names of the allowlisted modules a FastQC zip's summary.txt marks FAIL (WARN and absent modules are ignored)
+def parseFastqcSummary(zipFile, List<String> allowlist, minQualityFailReadsPct = 0) {
+    // ZipFile opens local files only, and a zip in an S3 or GCS work directory is not one
+    def local = java.nio.file.Files.createTempFile('fastqc', '.zip')
+    local.toFile().deleteOnExit()
+    zipFile.withInputStream { input -> java.nio.file.Files.copy(input, local, java.nio.file.StandardCopyOption.REPLACE_EXISTING) }
+    def zip = new java.util.zip.ZipFile(local.toFile())
+    def entry = zip.entries().find { e -> e.name.endsWith('/summary.txt') }
+    if (!entry) {
+        zip.close()
+        return []
+    }
+    def fails = []
+    zip.getInputStream(entry).withReader { reader ->
+        reader.eachLine { line ->
+            def fields = line.split('\t')
+            if (fields.size() >= 2 && fields[0] == 'FAIL' && allowlist.contains(fields[1])) {
+                fails << fields[1]
+            }
+        }
+    }
+    // A per-base quality FAIL carried only by a sparse tail of long reads is dropped
+    if (minQualityFailReadsPct > 0 && fails.contains('Per base sequence quality') && fastqcQualityFailReadsPct(zip) < minQualityFailReadsPct) {
+        fails.remove('Per base sequence quality')
+    }
+    zip.close()
+    fails
+}
+
+// % of reads long enough to reach the first position FastQC fails on per-base quality (median < 20 or lower quartile < 5)
+def fastqcQualityFailReadsPct(zip) {
+    def entry = zip.entries().find { e -> e.name.endsWith('/fastqc_data.txt') }
+    if (!entry) {
+        return 100.0d
+    }
+    def module = null
+    def firstFail = null
+    def lengthBins = []
+    zip.getInputStream(entry).withReader { reader ->
+        reader.eachLine { line ->
+            if (line.startsWith('>>')) {
+                module = line.substring(2).split('\t')[0]
+                return
+            }
+            if (line.startsWith('#')) {
+                return
+            }
+            def fields = line.split('\t')
+            def bounds = fields[0].tokenize('-')
+            if (module == 'Per base sequence quality' && firstFail == null && ((fields[3] as double) < 5 || (fields[2] as double) < 20)) {
+                firstFail = bounds[0] as int
+            }
+            if (module == 'Sequence Length Distribution') {
+                lengthBins << [ (bounds[-1] as int), (fields[1] as double) ]
+            }
+        }
+    }
+    def total = lengthBins.sum { bin -> bin[1] } ?: 0
+    if (firstFail == null || total == 0) {
+        return 100.0d
+    }
+    // A length bin counts if its upper bound reaches the failing position, which errs towards failing
+    100.0d * (lengthBins.findAll { bin -> bin[0] >= firstFail }.sum { bin -> bin[1] } ?: 0) / total
+}
+
+// Checks read 1 only, as read 2 of a pair fails several modules on otherwise clean data
+def fastqcGateFails(zips, List<String> allowlist, minQualityFailReadsPct = 0) {
+    def read1 = (zips instanceof List) ? zips.min { zip -> zip.name } : zips
+    parseFastqcSummary(read1, allowlist, minQualityFailReadsPct)
+}
+
+// --qc_gate mode (off, warn or stop); stub runs skip the checks, as their outputs are placeholders
+def qcGateMode() {
+    workflow.stubRun ? 'off' : (params.qc_gate ?: 'warn').toString().toLowerCase()
+}
+
+// One QC gate result row [check, subject, status, details]; QC_GATE stops the run on a FAIL under --qc_gate stop
+def qcCheck(String check, String subject, boolean pass, String details, boolean stops = true) {
+    def status = pass ? 'PASS' : (stops ? 'FAIL' : 'WARN')
+    if (!pass && !(stops && qcGateMode() == 'stop')) {
+        log.warn("[QC gate] ${check} ${stops ? 'failed' : 'warning'} for ${subject}: ${details}")
+    }
+    [ check, subject, status, details ]
+}
+
+// Reads a QC value, returning [value, null], or [null, reason] when the file cannot be parsed
+def qcRead(Closure parse) {
+    try {
+        [ parse.call(), null ]
+    } catch (Exception e) {
+        [ null, e.message ?: e.toString() ]
+    }
+}
+
 def parseRfcountCoveredTranscripts(summaryFile) {
     def summaryLines = summaryFile.readLines().findAll { line -> line?.trim() }
     if (summaryLines.size() < 2) {
@@ -538,9 +713,36 @@ def parseInferExperiment(txtFile) {
     // (read1=sense); "first-strand" uses read2's orientation (read2=sense, e.g. dUTP/TruSeq-directional).
     // RSeQC's "forward" fraction ("1++,1--,2+-,2-+") is read1=sense, so it maps to 'second' here; its
     // "reverse" fraction ("1+-,1-+,2++,2--", the common dUTP pattern) is read2=sense, mapping to 'first'.
-    if (forward > 0.7) return 'second'
-    if (reverse > 0.7) return 'first'
+    return strandednessFromFractions(forward, reverse)
+}
+
+// Stranded when >= 80% of strand-assigned reads agree (as nf-core/rnaseq) and >= half the sampled reads were assigned.
+def strandednessFromFractions(forward, reverse) {
+    def assigned = (forward as double) + (reverse as double)
+    if (assigned < 0.5) return 'unstranded'
+    if (forward / assigned >= 0.8) return 'second'
+    if (reverse / assigned >= 0.8) return 'first'
     return 'unstranded'
+}
+
+// samtools view -e expression keeping only alignments in the library's sense orientation; null when unstranded.
+def strandFilterExpression(strandedness) {
+    if (strandedness == 'second') return '(flag.read2 && flag.reverse) || (!flag.read2 && !flag.reverse)'
+    if (strandedness == 'first') return '(flag.read2 && !flag.reverse) || (!flag.read2 && flag.reverse)'
+    return null
+}
+
+// Strandedness a sample is counted with: an explicit --rfcount_strandedness overrides RSeQC; 'auto' takes RSeQC's call, else unstranded.
+def resolveStrandedness(inferred, requested) {
+    if (requested in ['first', 'second', 'unstranded']) return requested
+    return inferred ?: 'unstranded'
+}
+
+// meta with the strandedness the sample is counted with, warning where --rfcount_strandedness overrides RSeQC's call.
+def withStrandedness(meta, inferred) {
+    def used = resolveStrandedness(inferred, params.rfcount_strandedness)
+    if (inferred && used != inferred) log.warn("${meta.id}: RSeQC infers ${inferred}; using --rfcount_strandedness ${used}")
+    return meta + [strandedness: used]
 }
 
 def filterSummaryParams(summaryParams, transcriptome) {
@@ -614,8 +816,8 @@ def filterSummaryParams(summaryParams, transcriptome) {
     }
 }
 
-def addModuleOptionsSummary(summaryParams, transcriptome) {
-    def sampleMetadata = parseInputSamplesheetMetadata(params.input)
+def addModuleOptionsSummary(summaryParams, transcriptome, sampleMetas) {
+    def sampleMetadata = summariseSamplesheetMetadata(sampleMetas)
     def moduleOptions = buildModuleOptionsSummary(sampleMetadata, transcriptome)
     if (moduleOptions.isEmpty()) {
         return summaryParams
@@ -623,68 +825,25 @@ def addModuleOptionsSummary(summaryParams, transcriptome) {
     summaryParams + ['Module options': moduleOptions]
 }
 
-def parseInputSamplesheetMetadata(inputPath) {
-    if (!inputPath) {
-        return [principles: [], conditions: [], methods: [], adapter_5p: [], adapter_3p: []]
+// Reuse the metadata parsed during initialisation: CSV quoting has already been handled there.
+def summariseSamplesheetMetadata(List sampleMetas) {
+    def valuesFor = { field ->
+        sampleMetas.collect { meta -> meta[field] }
+            .findAll { value -> hasMetadataValue(value) }
+            .collect { value -> value.toString().trim() }
+            .unique()
     }
-
-    def inputFile = file(inputPath.toString())
-    if (!inputFile.exists()) {
-        return [principles: [], conditions: [], methods: [], adapter_5p: [], adapter_3p: []]
-    }
-
-    def lines = inputFile.readLines().findAll { line -> line?.trim() }
-    if (lines.size() < 2) {
-        return [principles: [], conditions: [], methods: [], adapter_5p: [], adapter_3p: []]
-    }
-
-    def header = lines[0].split(',', -1)*.trim()
-    def principleIdx = header.indexOf('principle')
-    def conditionIdx = header.indexOf('condition')
-    def methodIdx = header.indexOf('method')
-    def adapter5pIdx = header.indexOf('adapter_5p')
-    def adapter3pIdx = header.indexOf('adapter_3p')
-    def pHIdx = header.indexOf('pH')
-
-    def principles = []
-    def conditions = []
-    def methods = []
-    def adapter5p = []
-    def adapter3p = []
-    def pHs = []
-
-    lines.drop(1).each { line ->
-        def fields = line.split(',', -1)
-        def pH = (pHIdx >= 0 && pHIdx < fields.size() && fields[pHIdx]?.trim()) ? fields[pHIdx].trim() : params.pH
-        pHs << (pH != null ? (pH as Double) : null)
-        if (principleIdx >= 0 && principleIdx < fields.size()) {
-            def value = fields[principleIdx]?.trim()
-            if (value) principles << value
-        }
-        if (conditionIdx >= 0 && conditionIdx < fields.size()) {
-            def value = fields[conditionIdx]?.trim()
-            if (value) conditions << value
-        }
-        if (methodIdx >= 0 && methodIdx < fields.size()) {
-            def value = fields[methodIdx]?.trim()
-            if (value) methods << value
-        }
-        if (adapter5pIdx >= 0 && adapter5pIdx < fields.size()) {
-            def value = fields[adapter5pIdx]?.trim()
-            if (value) adapter5p << value
-        }
-        if (adapter3pIdx >= 0 && adapter3pIdx < fields.size()) {
-            def value = fields[adapter3pIdx]?.trim()
-            if (value) adapter3p << value
-        }
+    def pHs = sampleMetas.collect { meta ->
+        def pH = hasMetadataValue(meta.pH) ? meta.pH : params.pH
+        pH != null ? (pH as Double) : null
     }
 
     [
-        principles: principles.unique(),
-        conditions: conditions.collect { condition -> condition.toLowerCase() }.unique(),
-        methods   : methods.unique(),
-        adapter_5p: adapter5p.unique(),
-        adapter_3p: adapter3p.unique(),
+        principles: valuesFor.call('principle'),
+        conditions: valuesFor.call('condition').collect { condition -> condition.toLowerCase() }.unique(),
+        methods   : valuesFor.call('method'),
+        adapter_5p: valuesFor.call('adapter_5p'),
+        adapter_3p: valuesFor.call('adapter_3p'),
         // The summary is per run, so it reports pH >= 8 settings only when every sample is at pH >= 8.
         pH        : pHs && !pHs.contains(null) ? pHs.min() : null
     ]
@@ -841,14 +1000,12 @@ def renderRfNormSummary(sampleMetadata) {
     ]
 }
 
-// The deprecated --skip_markdup still applies, inverted, when it is set.
 def markdupEnabled() {
-    return params.skip_markdup != null ? !(params.skip_markdup as Boolean) : (params.markdup as Boolean)
+    return params.markdup as Boolean
 }
 
-// The deprecated --fuzzy_untreated_pairing still applies, inverted, when it is set.
 def exactUntreatedPairing() {
-    return params.fuzzy_untreated_pairing != null ? !(params.fuzzy_untreated_pairing as Boolean) : (params.exact_untreated_pairing as Boolean)
+    return params.exact_untreated_pairing as Boolean
 }
 
 // Leading `_` tokens two sample_groups share: HFF_infected_HCMV_05hpi vs HFF_infected_HCMV_72hpi → 3.
@@ -859,14 +1016,20 @@ def sharedGroupPrefixLength(String a, String b) {
     return mismatch < 0 ? pairs.size() : mismatch
 }
 
+// The schema bans '_' in replicate, so the last '_' always splits the two parts.
+def normalisationGroupId(List group) {
+    return "${group[0]}_${group[1]}".toString()
+}
+
 // A tie at the same replicate is fatal: guessing would silently change the normalisation.
-def selectClosestControl(String label, String group, List candidates) {
+// Return the original key unchanged so a structured group also joins correctly after fallback.
+def selectClosestControl(String label, group, List candidates) {
     def bestPrefix = candidates.collect { c -> c.prefix }.max()
     def closest    = candidates.findAll { c -> c.prefix == bestPrefix }
 
     def sameRep = closest.findAll { c -> c.same_replicate }
     if (sameRep.size() > 1) {
-        error("Ambiguous ${label} fallback for '${group}': multiple ${label} groups share the same sample_group prefix and replicate: ${sameRep.collect { c -> c.control_group }.sort().join(', ')}. Use --exact_untreated_pairing to disable the fallback.")
+        error("Ambiguous ${label} fallback for '${group}': multiple ${label} groups share the same sample_group prefix and replicate: ${sameRep.collect { c -> c.control_group.toString() }.sort().join(', ')}. Use --exact_untreated_pairing to disable the fallback.")
     }
     if (sameRep.size() == 1) {
         log.warn "No exact ${label} match for '${group}' — falling back to '${sameRep[0].control_group}' (longest shared sample_group prefix, same replicate). Set --exact_untreated_pairing to require exact matches."
@@ -877,7 +1040,7 @@ def selectClosestControl(String label, String group, List candidates) {
         log.warn "No ${label} at replicate for '${group}' — falling back to '${closest[0].control_group}' (longest shared sample_group prefix, different replicate). Set --exact_untreated_pairing to require exact matches."
         return [ group, closest[0].rc ]
     }
-    log.warn "No ${label} for '${group}': ${closest.collect { c -> c.control_group }.sort().join(', ')} are equally close at other replicates, so none is used."
+    log.warn "No ${label} for '${group}': ${closest.collect { c -> c.control_group.toString() }.sort().join(', ')} are equally close at other replicates, so none is used."
     return [ group, null ]
 }
 
@@ -897,10 +1060,43 @@ def resolveRfNormScoreMethod(principle, hasUntreated) {
 
 // Four-base DMS reads N1-G out as G->C/G->T, which needs alkaline DMS-MaP (Mitchell et al., 2023).
 def isFourBaseDms(meta) {
-    (params.four_base_dms as Boolean) &&
+    !(params.skip_four_base_dms as Boolean) &&
         (meta.principle ?: '').toLowerCase() == 'map' &&
         (meta.method ?: '').toLowerCase() == 'dms' &&
         meta.pH && (meta.pH as Double) >= 8.0
+}
+
+// The settings rf-normfactor scores with, so samples pooled into one set of factors must share them.
+def normfactorAssay(meta) {
+    def method = (meta.method ?: '').toString().toLowerCase()
+    return [
+        principle    : (meta.principle ?: '').toString().toLowerCase(),
+        method       : method,
+        chemical     : (meta.chemical ?: '').toString().toLowerCase(),
+        dms_ph8      : method == 'dms' && meta.pH != null && meta.pH.toString().trim() && (meta.pH as Double) >= 8.0,
+        four_base_dms: isFourBaseDms(meta) as Boolean
+    ]
+}
+
+// The reference and assay of a replicate, so replicates folded together must share them.
+def foldAssay(meta) {
+    return [
+        reference: resolveReferenceKey(meta),
+        principle: (meta.principle ?: '').toString().toLowerCase(),
+        method   : (meta.method ?: '').toString().toLowerCase(),
+        chemical : (meta.chemical ?: '').toString().toLowerCase()
+    ]
+}
+
+// Lists each distinct assay among [id, assay] pairs with its ids, or returns null when they all agree.
+def describeAssayConflict(List idAssays) {
+    def byAssay = idAssays.groupBy { pair -> pair[1] }
+    if (byAssay.size() < 2) {
+        return null
+    }
+    return byAssay.collect { assay, pairs ->
+        "${assay.collect { k, v -> "${k}=${v}" }.join(', ')} (${pairs.collect { pair -> pair[0] }.sort().join(', ')})"
+    }.sort().join('; ')
 }
 
 // Runs on the resolved per-sample metadata, before any task, since rf-norm -4d would only fail mid-run.
@@ -909,10 +1105,10 @@ def checkFourBaseDmsOptions(metas) {
         return
     }
     if (params.rfnorm_score_method != null && (params.rfnorm_score_method as Integer) in [1, 2]) {
-        error("--rfnorm_score_method ${params.rfnorm_score_method} cannot be used with four-base DMS, which requires Siegfried (3) or Zubradt (4) scoring. Set --four_base_dms false to use it.")
+        error("--rfnorm_score_method ${params.rfnorm_score_method} cannot be used with four-base DMS, which requires Siegfried (3) or Zubradt (4) scoring. Set --skip_four_base_dms to use it.")
     }
     if (params.rfnorm_norm_method != null && (params.rfnorm_norm_method as Integer) != 4) {
-        log.warn "--rfnorm_norm_method ${params.rfnorm_norm_method} is ignored for four-base DMS samples, which require Mitchell normalisation (4). Set --four_base_dms false to use another method."
+        log.warn "--rfnorm_norm_method ${params.rfnorm_norm_method} is ignored for four-base DMS samples, which require Mitchell normalisation (4). Set --skip_four_base_dms to use another method."
     }
 }
 
@@ -1200,7 +1396,7 @@ def rfevalStatsMultiqc(rows) {
 def parseRfcorrelateMatrix(matrixFile) {
     def lines = matrixFile.readLines().findAll { line -> line.trim() }
     if (lines.size() < 2) {
-        return [ replicates: 0, mean_corr: 0, min_corr: 0 ]
+        return [ replicates: 0, pairs: 0, mean_corr: 0, min_corr: 0 ]
     }
     def labels = lines[0].split(',').drop(1)
     def values = []
@@ -1215,11 +1411,12 @@ def parseRfcorrelateMatrix(matrixFile) {
         }
     }
     if (!values) {
-        return [ replicates: labels.size(), mean_corr: 0, min_corr: 0 ]
+        return [ replicates: labels.size(), pairs: 0, mean_corr: 0, min_corr: 0 ]
     }
     def mean = values.sum() / values.size()
     [
         replicates: labels.size(),
+        pairs     : values.size(),
         mean_corr : (Math.round(mean * 1000) / 1000.0),
         min_corr  : (Math.round(values.min() * 1000) / 1000.0)
     ]

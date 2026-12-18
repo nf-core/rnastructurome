@@ -4,8 +4,8 @@ process RNAFRAMEWORK_RFNORM {
 
     conda "${moduleDir}/environment.yml"
     container "${ workflow.containerEngine in ['singularity', 'apptainer'] && !task.ext.singularity_pull_docker_container ?
-        'oras://community.wave.seqera.io/library/rnaframework_findutils:a2ed531525463ed6' :
-        'community.wave.seqera.io/library/rnaframework_findutils:70fa3c51935922d9' }"
+        'oras://community.wave.seqera.io/library/rnaframework_viennarna_findutils:b45ef244a4b76e70' :
+        'community.wave.seqera.io/library/rnaframework_viennarna_findutils:bacfe0c5d334edde' }"
 
     input:
     tuple val(meta), path(treated), path(untreated), path(denatured), path(rci_files), path(norm_factor)
@@ -36,11 +36,12 @@ process RNAFRAMEWORK_RFNORM {
     nf_key_name="${nfKeyName}"
     if [[ -n "\${nf_key_name}" && -s "${norm_factor}" ]]; then
         nf_key="\${nf_key_name%.rc}"
-        if [[ "${meta.four_base_dms ? 'true' : 'false'}" == "true" ]]; then
-            # rf-normfactor -ni writes one column per base; rf-norm takes "A:x,C:y", skipping NaN bases.
-            nf_value="\$(awk -F'\\t' -v k="\${nf_key}" 'NR == 1 { for (i = 2; i <= NF; i++) h[i] = \$i; next } \$1 == k { for (i = 2; i <= NF; i++) if (\$i != "NaN") s = s (s == "" ? "" : ",") h[i] ":" \$i; print s; exit }' "${norm_factor}")"
+        if [[ "${(meta.rfnorm_norm_independent || meta.four_base_dms) ? 'true' : 'false'}" == "true" ]]; then
+            # rf-normfactor -ni writes one column per base, "x,y" under 90% winsorising; rf-norm takes "A:x,C:y" or "A:x:y,C:x:y", skipping NaN bases.
+            nf_value="\$(awk -F'\\t' -v k="\${nf_key}" 'NR == 1 { for (i = 2; i <= NF; i++) h[i] = \$i; next } \$1 == k { for (i = 2; i <= NF; i++) if (\$i != "NaN") { v = \$i; gsub(",", ":", v); s = s (s == "" ? "" : ",") h[i] ":" v } print s; exit }' "${norm_factor}")"
         else
-            nf_value="\$(awk -v k="\${nf_key}" '\$1 == k { print \$2; exit }' "${norm_factor}")"
+            # 90% winsorising has two factors (5th and 95th percentiles), which rf-norm takes as "x,y"
+            nf_value="\$(awk -v k="\${nf_key}" '\$1 == k { v = \$2; if (NF >= 3) v = v "," \$3; print v; exit }' "${norm_factor}")"
         fi
         if [[ -n "\${nf_value}" ]]; then
             norm_factor_arg="-nf \${nf_value}"

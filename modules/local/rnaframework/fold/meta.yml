@@ -24,6 +24,10 @@ input:
         description: RNAframework normalized reactivity XML file(s)
         pattern: "*.{xml}"
         ontologies: []
+  - constraint_file:
+      type: file
+      description: Optional rf-fold folding constraint file (-c); pass [] for none
+      ontologies: []
 output:
   structures:
     - - meta:

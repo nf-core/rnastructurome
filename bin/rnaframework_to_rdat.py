@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Author: Victoria Begley (begley@ebi.ac.uk)
+# Author: Victoria Begley (@Vicbeg)
 # License: MIT
 """Convert RNAframework XML + rf-fold .db files to RDAT format."""
 from __future__ import annotations
@@ -12,6 +12,8 @@ import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 from xml.etree import ElementTree
+
+RDAT_VERSION = "0.34"
 
 
 SCORING_LABELS: dict[str, str] = {
@@ -36,6 +38,7 @@ class RdatRecord:
     dot_bracket: str
     reactivities: list[float | None]
     reactivity_errors: list[float | None] | None = None
+    modifier: str | None = None
     comments: list[str] = field(default_factory=list)
 
 
@@ -55,6 +58,11 @@ def parse_args() -> argparse.Namespace:
         "--fasta", default=None, help="Transcript FASTA used for alignment and counting"
     )
     parser.add_argument("--pipeline-version", default=None, help="Pipeline version string")
+    parser.add_argument(
+        "--modifier",
+        default=None,
+        help="Probing reagent (the samplesheet chemical) written as the RDAT modifier; omitted when empty",
+    )
     parser.add_argument(
         "--principle", default=None, help="Probing principle (RT-stop or MaP)"
     )
@@ -174,23 +182,26 @@ def write_rdat(out_path: Path, record: RdatRecord) -> None:
     length = len(record.rna_sequence)
 
     def fmt(values: list[float | None]) -> str:
-        return " ".join("NaN" if v is None else f"{v:.6g}" for v in values)
+        return "\t".join("NaN" if v is None else f"{v:.6g}" for v in values)
 
     padded_reactivities = list(record.reactivities) + [None] * max(
         0, length - len(record.reactivities)
     )
 
+    # RDAT 0.34: a version header, and data rows indexed to match their ANNOTATION_DATA rows.
     with out_path.open("wt", encoding="utf-8") as fh:
+        fh.write(f"RDAT_VERSION\t{RDAT_VERSION}\n")
         fh.write(f"NAME\t{record.transcript_id}\n")
         fh.write(f"SEQUENCE\t{record.rna_sequence}\n")
         fh.write(f"STRUCTURE\t{record.dot_bracket}\n")
-        fh.write("ANNOTATION_DATA:1\tmodifier:DMS\n")
-        fh.write(f"REACTIVITY\t{fmt(padded_reactivities[:length])}\n")
+        if record.modifier:
+            fh.write(f"ANNOTATION_DATA:1\tmodifier:{record.modifier}\n")
+        fh.write(f"REACTIVITY:1\t{fmt(padded_reactivities[:length])}\n")
         if record.reactivity_errors is not None:
             padded_errors = list(record.reactivity_errors) + [None] * max(
                 0, length - len(record.reactivity_errors)
             )
-            fh.write(f"REACTIVITY_ERROR\t{fmt(padded_errors[:length])}\n")
+            fh.write(f"REACTIVITY_ERROR:1\t{fmt(padded_errors[:length])}\n")
         for comment in record.comments:
             fh.write(f"COMMENT\t{comment}\n")
 
@@ -279,6 +290,7 @@ def main() -> int:
                     dot_bracket=dot_bracket,
                     reactivities=aggregated_reactivities,
                     reactivity_errors=reactivity_errors,
+                    modifier=(args.modifier or "").strip() or None,
                     comments=comments,
                 ),
             )

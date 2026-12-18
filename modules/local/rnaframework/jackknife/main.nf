@@ -4,8 +4,8 @@ process RNAFRAMEWORK_RFJACKKNIFE {
 
     conda "${moduleDir}/environment.yml"
     container "${ workflow.containerEngine in ['singularity', 'apptainer'] && !task.ext.singularity_pull_docker_container ?
-        'oras://community.wave.seqera.io/library/rnaframework_findutils:a2ed531525463ed6' :
-        'community.wave.seqera.io/library/rnaframework_findutils:70fa3c51935922d9' }"
+        'oras://community.wave.seqera.io/library/rnaframework_viennarna_findutils:b45ef244a4b76e70' :
+        'community.wave.seqera.io/library/rnaframework_viennarna_findutils:bacfe0c5d334edde' }"
 
     input:
     tuple val(meta), path(xml, stageAs: "input*/*")
@@ -23,9 +23,37 @@ process RNAFRAMEWORK_RFJACKKNIFE {
     script:
     def args = task.ext.args ?: ''
     prefix   = task.ext.prefix ?: "${meta.id}"
+    // XMLs per experiment, in staging order; without it every XML belongs to one experiment.
+    def sizes = meta.jackknife_experiment_sizes ?: [ xml instanceof List ? xml.size() : 1 ]
     """
     export TERM="\${TERM:-xterm}"
     log_tmp="\$(mktemp "${prefix}_jackknife.XXXXXX.log")"
+
+    # Each XML is staged in its own input*/ folder; rebuild one folder per experiment, which --only-common compares.
+    sizes=(${sizes.join(' ')})
+    _input_dirs=()
+    while IFS= read -r d; do
+        _input_dirs+=( "\${d}" )
+    done < <(printf '%s\\n' input*/ | sort -t t -k2,2n)
+    if [[ \${#_input_dirs[@]} -ne ${sizes.sum()} ]]; then
+        echo "[RNAFRAMEWORK_RFJACKKNIFE] staged input dir count (\${#_input_dirs[@]}) != expected (${sizes.sum()})." >&2
+        exit 1
+    fi
+    idx=0
+    for k in "\${!sizes[@]}"; do
+        expdir="experiment\$((k + 1))"
+        mkdir -p "\${expdir}"
+        targets=()
+        for ((j = 0; j < sizes[k]; j++)); do
+            for x in "\${_input_dirs[idx]}"*.xml; do
+                [[ -e "\${x}" ]] && targets+=( "\${PWD}/\${x}" )
+            done
+            idx=\$((idx + 1))
+        done
+        if [[ \${#targets[@]} -gt 0 ]]; then
+            printf '%s\\0' "\${targets[@]}" | xargs -0 sh -c '[ \$# -eq 0 ] || ln -sf -- "\$@" "\$0"' "\${expdir}"
+        fi
+    done
 
     rf-jackknife \\
         -p ${task.cpus} \\
@@ -33,7 +61,7 @@ process RNAFRAMEWORK_RFJACKKNIFE {
         -ow \\
         -r ${reference} \\
         ${args} \\
-        input*/ 2>&1 | tee "\${log_tmp}"
+        experiment*/ 2>&1 | tee "\${log_tmp}"
 
     # Strip CR-based progress animation and ANSI escape codes; keep only results
     perl -pe 's/\\r/\\n/g; s/\\e\\[[0-9;]*[A-Za-z]//g' "\${log_tmp}" \\

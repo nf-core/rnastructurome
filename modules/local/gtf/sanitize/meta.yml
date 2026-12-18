@@ -23,6 +23,10 @@ input:
           characters (e.g. parentheses in yeast tRNA IDs like tK(UUU)K) that hang
           RNAframework's XML parser
         pattern: "*.gtf"
+    - rewrite_ids:
+        type: boolean
+        description: Rewrite unsafe characters in transcript_id/gene_id; when false the
+          GTF is only written out as plain text, e.g. to decompress it
 
 output:
   gtf:

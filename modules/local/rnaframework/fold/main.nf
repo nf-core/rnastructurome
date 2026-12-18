@@ -4,15 +4,17 @@ process RNAFRAMEWORK_RFFOLD {
 
     conda "${moduleDir}/environment.yml"
     container "${ workflow.containerEngine in ['singularity', 'apptainer'] && !task.ext.singularity_pull_docker_container ?
-        'oras://community.wave.seqera.io/library/rnaframework_findutils:a2ed531525463ed6' :
-        'community.wave.seqera.io/library/rnaframework_findutils:70fa3c51935922d9' }"
+        'oras://community.wave.seqera.io/library/rnaframework_viennarna_findutils:b45ef244a4b76e70' :
+        'community.wave.seqera.io/library/rnaframework_viennarna_findutils:bacfe0c5d334edde' }"
 
     input:
     tuple val(meta), path(xml, stageAs: "input*/*")
+    path(constraint_file)
 
     output:
     tuple val(meta), path("${prefix}_fold/"), emit: structures
     tuple val(meta), path("${prefix}_fold_publish/dotbracket/*"), emit: dotbracket, optional: true
+    tuple val(meta), path("${prefix}_fold_publish/ct/*.ct"), emit: ct, optional: true
     tuple val(meta), path("${prefix}_fold_publish/structures/*"), emit: structure_plots, optional: true
     tuple val(meta), path("${prefix}_fold_publish/summaries/*"), emit: summaries, optional: true
     tuple val(meta), path("${prefix}_fold_publish/dotplot/*"), emit: dotplot, optional: true
@@ -24,6 +26,7 @@ process RNAFRAMEWORK_RFFOLD {
 
     script:
     def args = task.ext.args ?: ''
+    def constraint_arg = constraint_file ? "-c ${constraint_file}" : ''
     prefix   = task.ext.prefix ?: "${meta.id}"
     def isArm64 = ((System.properties['os.arch'] ?: '').toLowerCase() in ['aarch64', 'arm64'])
     // Only clear conflicting Perl env vars in container mode — in conda mode these vars
@@ -34,13 +37,11 @@ process RNAFRAMEWORK_RFFOLD {
     def in_m          = (args =~ /-in\s+(\S+)/)
     def slope_log     = sl_m ? sl_m[0][1] : 'not set'
     def intercept_log = in_m ? in_m[0][1] : 'not set'
+    // rf-fold always writes dot-bracket, which every downstream step reads; CT copies are added on request.
+    def write_ct      = task.ext.write_ct ? 'true' : 'false'
     """
     export TERM="\${TERM:-xterm}"
     ${perlEnvCleanup}
-
-    abs_path() {
-        perl -MCwd=abs_path -e 'print abs_path(shift)' "\$1"
-    }
 
     # Rebuild one experiment directory per replicate so rf-fold folds replicates together via
     # majority voting (rf-fold experiment1/ experiment2/ ...). The XMLs were staged one-per-dir as
@@ -60,12 +61,17 @@ process RNAFRAMEWORK_RFFOLD {
     for k in "\${!sizes[@]}"; do
         expdir="experiment\$((k + 1))"
         mkdir -p "\${expdir}"
+        targets=()
         for ((j = 0; j < sizes[k]; j++)); do
             for x in "\${_input_dirs[idx]}"*.xml; do
-                [[ -e "\${x}" ]] && ln -sf "\$(abs_path "\${x}")" "\${expdir}/\$(basename "\${x}")"
+                [[ -e "\${x}" ]] && targets+=( "\${PWD}/\${x}" )
             done
             idx=\$((idx + 1))
         done
+        # Batched ln via xargs: forking per XML takes hours at whole-transcriptome counts
+        if [[ \${#targets[@]} -gt 0 ]]; then
+            printf '%s\\0' "\${targets[@]}" | xargs -0 sh -c '[ \$# -eq 0 ] || ln -sf -- "\$@" "\$0"' "\${expdir}"
+        fi
     done
 
     # Expected transcripts for the missing-check = those rf-fold will attempt = present in ALL
@@ -85,9 +91,7 @@ process RNAFRAMEWORK_RFFOLD {
             comm -12 "\${_intersect}" "\${_this}" >| "\${_intersect}.new" && mv "\${_intersect}.new" "\${_intersect}"
         fi
     done
-    while read -r _b; do
-        [[ -n "\${_b}" ]] && ln -sf "\$(abs_path "experiment1/\${_b}")" "expected_xml/\${_b}"
-    done < "\${_intersect}"
+    sed "s#^#\${PWD}/experiment1/#" "\${_intersect}" | tr '\\n' '\\0' | xargs -0 sh -c '[ \$# -eq 0 ] || ln -sf -- "\$@" "\$0"' expected_xml
     rm -f "\${_intersect}" "\${_this}"
 
     log_tmp=\$(mktemp "${prefix}_fold.XXXXXX.log")
@@ -98,6 +102,7 @@ process RNAFRAMEWORK_RFFOLD {
         -o ${prefix}_fold \\
         -ow \\
         ${args} \\
+        ${constraint_arg} \\
         experiment*/ 2>&1 | tee -a "\${log_tmp}"
 
     # Strip ANSI colour codes and collapse \\r-terminated progress-bar updates into real newlines,
@@ -136,6 +141,20 @@ process RNAFRAMEWORK_RFFOLD {
     rmdir ${prefix}_fold/plots 2>/dev/null || true
 
     rffold_publish.sh ${prefix}_fold ${prefix}_fold_publish
+
+    if [[ "${write_ct}" == "true" ]]; then
+        mkdir -p ${prefix}_fold_publish/ct
+        find ${prefix}_fold/dotbracket -maxdepth 1 -name '*.db' -type f | while IFS= read -r db; do
+            b2ct < "\${db}" > "${prefix}_fold_publish/ct/\$(basename "\${db}" .db).ct"
+        done
+    fi
+
+    # Published dot plots keep pairs at >=10% probability (-log10 p <= 1); mv replaces the hard link, so ${prefix}_fold keeps every pair
+    if [[ -d ${prefix}_fold_publish/dotplot ]]; then
+        find ${prefix}_fold_publish/dotplot -name '*.dp' -type f | while IFS= read -r dp; do
+            awk 'NR <= 2 || \$3 <= 1' "\${dp}" > "\${dp}.tmp" && mv "\${dp}.tmp" "\${dp}"
+        done
+    fi
     """
 
     stub:
@@ -147,5 +166,6 @@ process RNAFRAMEWORK_RFFOLD {
     touch ${prefix}_fold/rffold.log ${prefix}_fold/dotbracket/example.db ${prefix}_fold/shannon/example.wig
 
     rffold_publish.sh ${prefix}_fold ${prefix}_fold_publish
+    ${task.ext.write_ct ? "mkdir -p ${prefix}_fold_publish/ct && touch ${prefix}_fold_publish/ct/example.ct" : ''}
     """
 }

@@ -35,18 +35,18 @@ All paths are relative to the top-level output directory specified with `--outdi
 │   │   └── rfnorm.log
 │   ├── genome_bw/*.bw
 │   └── transcript_bw/*.bw
-├── correlate/                         (if --correlate_replicates and >1 replicate)
+├── correlate/                         (unless --skip_correlate_replicates; >1 replicate)
 │   ├── <group>.{pearson,spearman}.rfcorrelate.log
 │   └── <group>.{pearson,spearman}_correlate/
 │       ├── matrix.csv
 │       └── pairwise/*.tsv
 ├── fold/
 │   ├── <group>/
-│   │   ├── structures/r2dt/*.svg
+│   │   ├── structures/r2dt/*.svg, *.json
 │   │   ├── structures/r2dt.log
 │   │   ├── structures/viennarna/*.svg
 │   │   ├── rdat/*.rdat
-│   │   ├── bp/*.bp
+│   │   ├── dp/*.dp
 │   │   ├── shannon/*.wig
 │   │   ├── rffold.log
 │   │   └── extracted_structures/      (if --structextract)
@@ -57,7 +57,7 @@ All paths are relative to the top-level output directory specified with `--outdi
 │   ├── shannon_genome_bw/*.bw
 │   └── shannon_transcript_bw/*.bw
 ├── jackknife/                         (if --jackknife_reference provided)
-│   └── all_groups_jackknife/          (or <group>_jackknife/ per group if --rfjackknife_pool_all false)
+│   └── all_groups_jackknife/          (or <group>_jackknife/ per group with --skip_rfjackknife_pool_all)
 │       ├── mFMI.csv
 │       └── rfjackknife.log
 ├── eval/                              (if --rfeval_reference provided)
@@ -67,6 +67,7 @@ All paths are relative to the top-level output directory specified with `--outdi
 │       └── plots/                     (if --rfeval_img)
 ├── multiqc/
 └── pipeline_info/
+    └── qc_gate/                       (unless --qc_gate off)
 ```
 
 ## Standard steps (QC, trimming, alignment)
@@ -237,7 +238,7 @@ The reactivity BigWigs (`norm/{genome,transcript}_bw/`) can be loaded into a gen
 
 </details>
 
-[`rf-correlate`](https://rnaframework-docs.readthedocs.io/en/latest/rf-correlate/) quantifies replicate reproducibility by correlating reactivity profiles between the replicates of a sample group (transcriptome-wide and per-transcript). It runs for groups with more than one replicate (controlled by `--correlate_replicates`) and computes both **Pearson** (reactivity-capped) and **Spearman** (rank-based) correlations, published to separate `.pearson`/`.spearman` directories. The overall pairwise correlations are also summarised in the MultiQC report as a per-sample-group table (number of replicates, mean Pearson and mean Spearman correlation), giving an at-a-glance reproducibility check.
+[`rf-correlate`](https://rnaframework-docs.readthedocs.io/en/latest/rf-correlate/) quantifies replicate reproducibility by correlating reactivity profiles between the replicates of a sample group (transcriptome-wide and per-transcript). It runs for groups with more than one replicate (turned off with `--skip_correlate_replicates`) and computes both **Pearson** (reactivity-capped) and **Spearman** (rank-based) correlations, published to separate `.pearson`/`.spearman` directories. The overall pairwise correlations are also summarised in the MultiQC report as a per-sample-group table (number of replicates, mean Pearson and mean Spearman correlation), giving an at-a-glance reproducibility check.
 
 #### Example `rfcorrelate.log`
 
@@ -273,10 +274,12 @@ The headline number is the pairwise correlation (here Pearson 0.765 between the 
 
 - `fold/<group>/`
   - `structures/r2dt/<transcript>.svg`: Template-based 2D structure diagram drawn by R2DT, when a matching template is available.
+  - `structures/r2dt/<transcript>.json`: R2DT's layout of the same diagram in RNA 2D JSON format (coordinates, sequence and base pairs, without reactivities), for tools such as RNAcanvas and RNAvigate.
   - `structures/viennarna/<transcript>.svg`: RNAplot 2D structure diagram drawn by ViennaRNA.
   - `structures/r2dt.log`: log of transcripts drawn/skipped by R2DT.
   - `rdat/<transcript>.rdat`: RDAT-format file (compatible with RMDB) which summarises results (sequence, dot-bracket notation, reactivities) and key parameters for how it was produced.
-  - `bp/<transcript>.bp`: Per-transcript base-pair arcs in transcript coordinates, keeping pairs at 10% probability or above. These are merged into the transcript-coordinate `.bp` file below.
+  - `dp/<transcript>.dp`: The `rf-fold` dot plot, keeping pairs at 10% probability or above: the transcript length, a header line, then one row per base pair (`i`, `j`, 1-based, and `-log10` of the pairing probability). These pairs are the ones drawn in the `.bp` files below. Written unless `--skip_rffold_dotplot` is set.
+  - `ct/<transcript>.ct`: The predicted structure as a CT (connectivity table) file, converted from the dot-bracket with ViennaRNA `b2ct`. Written with `--rffold_ct`.
   - `shannon/<transcript>.wig`: Per-transcript Shannon entropy in transcript coordinates. These are merged into the genome or transcript-coordinate BigWigs below.
   - `rffold.log`: Raw `rf-fold` console output.
 - `fold/genome_bp/`
@@ -295,7 +298,7 @@ The headline number is the pairwise correlation (here Pearson 0.765 between the 
 The two renderers run independently in parallel, so a transcript with an R2DT template gets both diagrams:
 
 - **[ViennaRNA](https://www.tbi.univie.ac.at/RNA/)**: draws every transcript. `RNAplot` produces an energy-minimised 2D diagram from the dot-bracket structure. Published to `fold/<group>/structures/viennarna/`.
-- **[R2DT](https://github.com/RNAcentral/R2DT)**: additionally draws transcripts with a matching template in the R2DT library (rRNA, snRNA, tRNA, etc.), producing layouts comparable across organisms. Enabled with `--r2dt`. Published to `fold/<group>/structures/r2dt/`.
+- **[R2DT](https://github.com/RNAcentral/R2DT)**: additionally draws transcripts with a matching template in the R2DT library (rRNA, snRNA, tRNA, etc.), producing layouts comparable across organisms. Drawn unless `--skip_r2dt` is set. Published to `fold/<group>/structures/r2dt/`.
 
 #### Example structure diagram
 
@@ -312,15 +315,16 @@ ViennaRNA `RNAplot` draws the same predicted structure with an energy-minimised 
 The per-transcript RDAT file bundles the sequence, the predicted structure, and the reactivity data behind these diagrams into one [RMDB-compatible](https://rmdb.stanford.edu/deposit/specs/) record. Below is the _E. coli_ 16S rRNA RDAT with the long sequence/structure/reactivity lines abbreviated:
 
 ```text
+RDAT_VERSION	0.34
 NAME	16S rRNA
 SEQUENCE	AAAUUGAAGAGUUUGAUCAUGGCUCAGAUUGAACGCUGGCGGCAGGCCUAACACAUGCAAGUCGAACGGUAACAGGAAGAAGCUUGCUUCUUUGCUGACG…
 STRUCTURE	........(((((.......)))))......((((((.(((((((((((..(((.(((..(((....(((((..(((((.......))))))))))))).…
 ANNOTATION_DATA:1	modifier:DMS
-REACTIVITY	0 0 0 NaN NaN NaN 0.053 0.065 NaN 0.012 NaN NaN NaN NaN NaN 0.024 NaN 0.05 0.252 NaN NaN NaN 0.01 NaN 0.089 0.482 NaN 0.057 NaN NaN NaN 0.044 0.041 0.019 NaN 0.022 NaN NaN NaN 0.021 NaN NaN 0.023 0.235 NaN NaN 0.024 0.078 NaN 0.562 0.869 0.154 0.122 0.108 0.352 NaN NaN 0.055 0.857 0.44 NaN NaN 0.037 NaN 0.927 0.759 2.555 NaN NaN NaN 0.2 0.224 0.026 0.064 NaN NaN 0.021 0.036 NaN 2.938 0.034 NaN 0.073 NaN NaN NaN 0.008 NaN NaN 0.022 NaN NaN NaN NaN 0.045 NaN NaN 0.115 0.068 …
+REACTIVITY:1	0	0	0	NaN	NaN	NaN	0.053	0.065	NaN	0.012	NaN	NaN	NaN	NaN	NaN	0.024	NaN	0.05	0.252	NaN	NaN	NaN	0.01	NaN	0.089	0.482	NaN	0.057	NaN	NaN	NaN	0.044	0.041	0.019	NaN	0.022	NaN	NaN	NaN	0.021	NaN	NaN	0.023	0.235	NaN	NaN	0.024	0.078	NaN	0.562	0.869	0.154	0.122	0.108	0.352	NaN	NaN	0.055	0.857	0.44	NaN	NaN	0.037	NaN	0.927	0.759	2.555	NaN	NaN	NaN	0.2	0.224	0.026	0.064	NaN	NaN	0.021	0.036	NaN	2.938	0.034	NaN	0.073	NaN	NaN	NaN	0.008	NaN	NaN	0.022	NaN	NaN	NaN	NaN	0.045	NaN	NaN	0.115	0.068	…
 COMMENT	Generated by nf-core/rnastructurome v1.0.0dev; FASTA: ecoli_rrna_collab.fa; Principle: MaP; rf-norm scoring: sm=4 (Zubradt); normalisation: nm=3 (Box-plot)
 ```
 
-The fields are: `NAME` (transcript ID), `SEQUENCE`, `STRUCTURE` (predicted structure in dot-bracket notation), `ANNOTATION_DATA` (the probe used, here DMS), `REACTIVITY` (per-nucleotide normalised reactivity, `NaN` where there was no usable signal), and `COMMENT` (provenance: pipeline version, reference FASTA, probing principle, and the `rf-norm` scoring/normalisation methods used to produce the values).
+The fields are: `RDAT_VERSION` (the RDAT format version), `NAME` (transcript ID), `SEQUENCE`, `STRUCTURE` (predicted structure in dot-bracket notation), `ANNOTATION_DATA:1` (the probe used, here DMS), `REACTIVITY:1` (per-nucleotide normalised reactivity, tab-separated, `NaN` where there was no usable signal), and `COMMENT` (provenance: pipeline version, reference FASTA, probing principle, and the `rf-norm` scoring/normalisation methods used to produce the values).
 
 ### Viewing tracks in a genome browser
 
@@ -389,7 +393,7 @@ From this, `rf-structextract` isolates one region, positions 646-750, whose base
 <details markdown="1">
 <summary>Output files</summary>
 
-- `jackknife/all_groups_jackknife/` (the default pooled run; with `--rfjackknife_pool_all false` you instead get one `jackknife/<group>_jackknife/` per sample group)
+- `jackknife/all_groups_jackknife/` (the default pooled run; with `--skip_rfjackknife_pool_all` you instead get one `jackknife/<group>_jackknife/` per sample group)
   - `mFMI.csv`: Grid-search scores as a semicolon-delimited matrix. Rows are slope values, columns are intercept values, and each cell is the mean modified Fowlkes-Mallows Index (mFMI) between the reference structures and the structure rf-fold predicts at that slope/intercept.
   - `rfjackknife.log`: Raw `rf-jackknife` console output, including the ranked top slope/intercept pairs and the jackknifing statistics.
 
@@ -524,6 +528,10 @@ Per `sample_group`: the replicate count and the mean pairwise Pearson and Spearm
   - `pipeline_dag_<timestamp>.html`: Directed acyclic graph of the pipeline.
   - `params_<timestamp>.json`: Snapshot of all parameters used for the run.
   - `nf_core_rnastructurome_software_mqc_versions.yml`: Software versions for all tools used.
+  - `qc_gate/qc_gate_report.tsv`: Every QC gate check (check, sample or group, PASS/WARN/FAIL, details), also shown as a table in the MultiQC report. See [QC gate](usage.md#qc-gate).
+  - `qc_gate/qc_gate_failed.tsv`: The check that stopped the run, with `--qc_gate stop`.
+  - `qc_gate/coverage/`: `samtools coverage` tables behind the mean read depth check.
+  - `qc_gate/dms_signal/`: Per-base shares of each DMS sample's mutations behind the DMS signal check.
 
 </details>
 

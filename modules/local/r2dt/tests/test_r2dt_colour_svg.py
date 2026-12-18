@@ -479,3 +479,30 @@ def test_cli_matches_hyphenated_transcript_id(tmp_path):
 
     assert result.returncode == 0, result.stderr
     assert (out_dir / "URS-001.svg").exists()
+
+
+def test_cli_copies_json_for_hyphenated_transcript_id(tmp_path):
+    svg_dir = tmp_path / "svg"
+    svg_dir.mkdir()
+    _make_svg(svg_dir, "URS-001-template.colored.svg", list(range(1, 21)))
+    json_dir = tmp_path / "json"
+    json_dir.mkdir()
+    (json_dir / "URS-001-template.colored.json").write_text('{"rnaComplexes": []}')
+
+    xml_input_dir = tmp_path / "xml_input_rep1"
+    xml_input_dir.mkdir()
+    _make_xml(xml_input_dir, "URS-001", [0.5] * 20)
+
+    out_dir = tmp_path / "coloured"
+    result = subprocess.run(
+        [sys.executable, str(SCRIPT), "--svg-dir", str(svg_dir), "--xml-search-dir", str(tmp_path),
+         "--json-dir", str(json_dir), "--out-dir", str(out_dir)],
+        check=False,
+        text=True,
+        capture_output=True,
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert (out_dir / "URS-001.svg").exists()
+    assert (out_dir / "URS-001.json").read_text() == '{"rnaComplexes": []}'
+    assert not (out_dir / "URS.json").exists()

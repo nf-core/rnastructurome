@@ -48,6 +48,9 @@ workflow ALIGN_READS {
     ch_multiqc_files = channel.empty()
     def markdup      = markdupEnabled()
 
+    // STAR writes no unmapped reads to its BAM, so its Log.final.out is the only source of a mapped %
+    def ch_star_log_final = channel.empty()
+
     // RT-STOP ALIGNMENT
     def ch_rtstop_aligned_bam      = channel.empty()
     def ch_rtstop_transcript_bam   = channel.empty()
@@ -70,6 +73,7 @@ workflow ALIGN_READS {
         ch_rtstop_aligned_bam    = STAR_ALIGN_RTSTOP.out.bam
         ch_rtstop_transcript_bam = STAR_ALIGN_RTSTOP.out.bam_transcript
         ch_multiqc_files = ch_multiqc_files.mix(STAR_ALIGN_RTSTOP.out.log_final.collect { _meta, log -> log })
+        ch_star_log_final = ch_star_log_final.mix(STAR_ALIGN_RTSTOP.out.log_final)
     } else {
         def ch_rtstop_bowtie_inputs = ch_rtstop_trimmed_for_align
             .combine(ch_bowtie_index_map)
@@ -113,6 +117,7 @@ workflow ALIGN_READS {
         ch_map_aligned_bam    = STAR_ALIGN_MAP.out.bam
         ch_map_transcript_bam = STAR_ALIGN_MAP.out.bam_transcript
         ch_multiqc_files = ch_multiqc_files.mix(STAR_ALIGN_MAP.out.log_final.collect { _meta, log -> log })
+        ch_star_log_final = ch_star_log_final.mix(STAR_ALIGN_MAP.out.log_final)
     } else {
         def ch_map_bowtie2_inputs = ch_map_trimmed_for_align
             .combine(ch_bowtie2_index_map)
@@ -151,7 +156,8 @@ workflow ALIGN_READS {
             false
         )
         SAMTOOLS_FIXMATE (
-            SAMTOOLS_SORT_NAME.out.bam
+            SAMTOOLS_SORT_NAME.out.bam,
+            [ [:], [], [] ]
         )
         ch_mapped_bam = ch_rtstop_aligned_bam.mix(SAMTOOLS_FIXMATE.out.bam)
     }
@@ -314,13 +320,10 @@ workflow ALIGN_READS {
 
     // Software versions are collected later via channel.topic("versions")
 
-    // MODULES: BEDOPS_GTF2BED + RSEQC_INFEREXPERIMENT (count_genome route only). Convert each reference
-    // GTF to BED12 once, then run infer_experiment to determine strandedness automatically. Only the
-    // rf-count-genome path consumes it (--library-strandedness); the default STAR/rf-count route ignores
-    // strandedness, so skip the inference there.
+    // MODULES: BEDOPS_GTF2BED + RSEQC_INFEREXPERIMENT: per-sample strandedness on the genome route, for rf-count-genome and the antisense filter
     def ch_strandedness_by_id = channel.empty()
 
-    if (!transcriptome && params.count_genome) {
+    if (!transcriptome) {
         BEDOPS_GTF2BED(ch_all_reference_gtf)
 
         def ch_reference_bed_map = collectToMap(
@@ -332,7 +335,7 @@ workflow ALIGN_READS {
             .map { meta, bam, bai, bed_map ->
                 def ref_key = resolveReferenceKey(meta)
                 def bed_t   = bed_map[ref_key]
-                // Skip samples whose reference has no usable BED (e.g. viral synthetic GTFs)
+                // Skip samples whose reference has no usable BED
                 bed_t ? [ [meta, bam, bai], bed_t[1] ] : null
             }
             .filter { entry -> entry != null }
@@ -358,5 +361,6 @@ workflow ALIGN_READS {
     strandedness_by_id = ch_strandedness_by_id            // channel: [ id, strandedness ]
     flagstat_pre       = SAMTOOLS_FLAGSTAT_PRE.out.flagstat  // channel: [ val(meta), path(flagstat) ]
     flagstat_post      = SAMTOOLS_FLAGSTAT.out.flagstat      // channel: [ val(meta), path(flagstat) ]
+    star_log_final     = ch_star_log_final                   // channel: [ val(meta), path(Log.final.out) ] (genome route)
     multiqc_files      = ch_multiqc_files
 }

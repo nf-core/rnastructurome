@@ -17,13 +17,16 @@ include { QUANTIFY_REACTIVITY      } from '../subworkflows/local/quantify_reacti
 include { NORMALISE_REACTIVITIES   } from '../subworkflows/local/normalise_reactivities/main'
 include { FOLD_STRUCTURES          } from '../subworkflows/local/fold_structures/main'
 include { CORRELATE_REPLICATES     } from '../subworkflows/local/correlate_replicates/main'
+include { QC_GATE                  } from '../subworkflows/local/qc_gate/main'
 include { VISUALISE_STRUCTURES     } from '../subworkflows/local/visualise/main'
 include { BROWSER_TRACKS           } from '../subworkflows/local/browser_tracks/main'
 
 // Pure helper functions (parsers, arg renderers, MultiQC table builders)
 include {
     resolveReferenceKey
+    normalisationGroupId
     parseFlagstatMappedReads
+    qcGateMode
     parseRfcountCoveredTranscripts
     parseRfnormLog
     parseRffoldLog
@@ -267,7 +270,7 @@ workflow RNASTRUCTUROME {
         .join(ch_rfcount_covered_transcripts)
         .map     { _sample_id, group, covered -> [ group, covered as long ] }
         .groupTuple()
-        .map     { group, covered_list -> [ group, covered_list.max() ] }
+        .map     { group, covered_list -> [ normalisationGroupId(group), covered_list.max() ] }
 
     def ch_rfnorm_stats_mqc = NORMALISE_REACTIVITIES.out.rfnorm_log
         .map { meta, log -> [ meta.id.toString(), parseRfnormLog(log) ] }
@@ -322,9 +325,28 @@ workflow RNASTRUCTUROME {
     }
 
     // rf-correlate — replicate-reproducibility QC (see CORRELATE_REPLICATES subworkflow).
-    if (params.correlate_replicates) {
+    def ch_correlation_pearson  = channel.empty()
+    def ch_correlation_spearman = channel.empty()
+    if (!params.skip_correlate_replicates) {
         CORRELATE_REPLICATES(FOLD_STRUCTURES.out.fold_input)
         ch_multiqc_files = ch_multiqc_files.mix(CORRELATE_REPLICATES.out.multiqc)
+        ch_correlation_pearson  = CORRELATE_REPLICATES.out.matrix_pearson
+        ch_correlation_spearman = CORRELATE_REPLICATES.out.matrix_spearman
+    }
+
+    // SUBWORKFLOW: QC_GATE — PASS/WARN/FAIL per check in pipeline_info/qc_gate and MultiQC; --qc_gate stop ends the run on a FAIL
+    if (qcGateMode() != 'off') {
+        QC_GATE (
+            FASTQ_QC_TRIM.out.fastqc_post_zip,
+            transcriptome ? ALIGN_READS.out.flagstat_post : ALIGN_READS.out.star_log_final,
+            ch_markdup_bam_bai,
+            ch_reference_fasta_map,
+            ch_rfcount_summary,
+            ch_rfcount_rc,
+            ch_correlation_pearson,
+            ch_correlation_spearman
+        )
+        ch_multiqc_files = ch_multiqc_files.mix(QC_GATE.out.multiqc)
     }
 
 
@@ -341,8 +363,11 @@ workflow RNASTRUCTUROME {
     summary_params      = paramsSummaryMap(
         workflow, parameters_schema: "nextflow_schema.json")
     summary_params      = filterSummaryParams(summary_params, transcriptome)
-    summary_params      = addModuleOptionsSummary(summary_params, transcriptome)
-    ch_workflow_summary = channel.value(paramsSummaryMultiqc(summary_params))
+    // Use the same parsed metadata as the analysis instead of reparsing params.input for the report.
+    ch_workflow_summary = ch_samplesheet
+        .map { meta, _reads -> meta }
+        .toList()
+        .map { sampleMetas -> paramsSummaryMultiqc(addModuleOptionsSummary(summary_params, transcriptome, sampleMetas)) }
     ch_multiqc_files = ch_multiqc_files.mix(
         ch_workflow_summary.collectFile(name: 'workflow_summary_mqc.yaml'))
     ch_multiqc_custom_methods_description = params.multiqc_methods_description ?

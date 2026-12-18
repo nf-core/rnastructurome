@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Author: Victoria Begley (begley@ebi.ac.uk)
+# Author: Victoria Begley (@Vicbeg)
 # License: MIT
 """
 Overlay SHAPE / chemical-probing reactivities onto R2DT SVG diagrams.
@@ -27,6 +27,7 @@ Usage
 import argparse
 import math
 import re
+import shutil
 import sys
 import xml.etree.ElementTree as ET
 from collections import defaultdict
@@ -396,6 +397,8 @@ def main():
                          '(looks for xml_input*/*.xml pattern)')
     ap.add_argument('--out-dir',        required=True, type=Path,
                     help='Output directory for reactivity-coloured SVGs')
+    ap.add_argument('--json-dir',       type=Path,
+                    help="Directory of R2DT's RNA 2D JSON layouts, copied next to each coloured SVG")
     args = ap.parse_args()
 
     svg_paths = sorted(args.svg_dir.glob('*.colored.svg'))
@@ -438,6 +441,10 @@ def main():
         n = colour_svg(svg_path, vals, args.out_dir / (tid + '.svg'))
         if n:
             n_coloured += 1
+            # R2DT names the JSON layout after the SVG, so it takes the same transcript ID
+            json_path = args.json_dir / (svg_path.name[:-len('.svg')] + '.json') if args.json_dir else None
+            if json_path and json_path.is_file():
+                shutil.copyfile(json_path, args.out_dir / (tid + '.json'))
         else:
             n_skipped += 1
 

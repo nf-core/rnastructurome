@@ -118,7 +118,7 @@ workflow BROWSER_TRACKS {
 
     // MODULE: merge_shannon_wig + wigToBigWig — merge per-transcript Shannon entropy WIG files and
     // convert to genome- and transcript-coordinate BigWigs.
-    if (params.rffold_shannon_entropy) {
+    if (!params.skip_rffold_shannon_entropy) {
         MERGE_SHANNON_WIG (
             ch_fold_shannon_wig
         )

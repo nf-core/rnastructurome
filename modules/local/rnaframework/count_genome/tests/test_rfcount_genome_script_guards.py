@@ -8,14 +8,17 @@ def test_rfcount_genome_validates_rc_files_in_output_directory():
     module = MODULE.read_text()
 
     assert 'def outdir = "${prefix}_rfcount_genome"' in module
-    assert 'rc_count=\\$(find "${outdir}" -type f -name' in module
+    assert 'rfcount_outdir="${outdir}"' in module
+    assert 'rc_count=\\$(find "\\${rfcount_outdir}" -type f -name' in module
     assert 'rc_count=\\$(find "${prefix}" -type f -name' not in module
 
 
 def test_rfcount_genome_parses_mutated_alignment_percentage_field():
     module = MODULE.read_text()
 
-    assert 'if (\\$3 ~ /\\\\// && \\$4 ~ /^\\(/)' in module
+    # the mutated-alignment field is parsed by the shared bin/rfcount_parse_summary.awk, tested in count/tests
+    assert 'rfcount_parse_summary.awk' in module
+    assert 'match_mode="prefix"' in module
     assert '\\$4 ~ /^${prefix}_rfcount_genome/' not in module
 
 

@@ -1,0 +1,46 @@
+nextflow_function {
+
+    name "genomePin"
+    script "../main.nf"
+    function "genomePin"
+
+    test("uses the built-in pin while ensembl_release is current") {
+        when {
+            params { ensembl_release = 'current'; ensembl_genome_pins = [ danio_rerio: 'GCA_000002035.4/ensembl/2018_04' ]; ensembl_genome_pin_overrides = [:] }
+            function { """ input[0] = 'danio_rerio' """ }
+        }
+        then { assert function.success; assert function.result == 'GCA_000002035.4/ensembl/2018_04' }
+    }
+
+    test("a user override replaces that organism's built-in pin") {
+        when {
+            params { ensembl_release = 'current'; ensembl_genome_pins = [ danio_rerio: 'GCA_000002035.4/ensembl/2018_04' ]; ensembl_genome_pin_overrides = [ danio_rerio: 'GCA_049306965.1/ensembl/2025_02' ] }
+            function { """ input[0] = 'danio_rerio' """ }
+        }
+        then { assert function.success; assert function.result == 'GCA_049306965.1/ensembl/2025_02' }
+    }
+
+    test("a user override leaves other organisms on their built-in pin") {
+        when {
+            params { ensembl_release = 'current'; ensembl_genome_pins = [ homo_sapiens: 'GCA_000001405.29/ensembl/2026_04' ]; ensembl_genome_pin_overrides = [ danio_rerio: 'GCA_049306965.1/ensembl/2025_02' ] }
+            function { """ input[0] = 'homo_sapiens' """ }
+        }
+        then { assert function.success; assert function.result == 'GCA_000001405.29/ensembl/2026_04' }
+    }
+
+    test("a release number turns off built-in pins") {
+        when {
+            params { ensembl_release = '114'; ensembl_genome_pins = [ homo_sapiens: 'GCA_000001405.29/ensembl/2026_04' ]; ensembl_genome_pin_overrides = [:] }
+            function { """ input[0] = 'homo_sapiens' """ }
+        }
+        then { assert function.success; assert function.result == null }
+    }
+
+    test("a release number keeps user overrides") {
+        when {
+            params { ensembl_release = '114'; ensembl_genome_pins = [ danio_rerio: 'GCA_000002035.4/ensembl/2018_04' ]; ensembl_genome_pin_overrides = [ danio_rerio: 'GCA_049306965.1/ensembl/2025_02' ] }
+            function { """ input[0] = 'danio_rerio' """ }
+        }
+        then { assert function.success; assert function.result == 'GCA_049306965.1/ensembl/2025_02' }
+    }
+}

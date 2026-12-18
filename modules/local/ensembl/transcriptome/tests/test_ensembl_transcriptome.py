@@ -73,7 +73,7 @@ def test_prefix_candidates_flat_no_match():
 def test_prefix_candidates_collection_layout():
     """Strain in a bacteria_N_collection is found via the collection scan."""
     def fake_fetch(url, timeout=60):
-        if url.endswith("/current_fasta/"):
+        if url.endswith("/current/fasta/"):
             return _html("bacteria_1_collection", "bacteria_2_collection")
         if "bacteria_1_collection/" in url and url.endswith("/"):
             return _html("bacillus_subtilis_168", "escherichia_coli_k_12")
@@ -83,7 +83,7 @@ def test_prefix_candidates_collection_layout():
 
     with patch.object(et, "fetch_text", side_effect=fake_fetch):
         results = et._prefix_candidates(
-            "https://ftp.ensemblgenomes.ebi.ac.uk/pub/bacteria", "current", "escherichia_coli_"
+            "https://ftp.ensemblgenomes.ebi.ac.uk/pub/fungi", "current", "escherichia_coli_"
         )
 
     collections = {c for c, _ in results}
@@ -96,7 +96,7 @@ def test_prefix_candidates_collection_layout():
 def test_prefix_candidates_collection_unreachable_silently_skipped():
     """A collection that throws a network error is skipped, not fatal."""
     def fake_fetch(url, timeout=60):
-        if url.endswith("/current_fasta/"):
+        if url.endswith("/current/fasta/"):
             return _html("bacteria_1_collection", "bacteria_2_collection")
         if "bacteria_1_collection/" in url:
             raise Exception("network error")
@@ -106,7 +106,7 @@ def test_prefix_candidates_collection_unreachable_silently_skipped():
 
     with patch.object(et, "fetch_text", side_effect=fake_fetch):
         results = et._prefix_candidates(
-            "https://ftp.ensemblgenomes.ebi.ac.uk/pub/bacteria", "current", "escherichia_coli_"
+            "https://ftp.ensemblgenomes.ebi.ac.uk/pub/fungi", "current", "escherichia_coli_"
         )
 
     species = [s for _, s in results]
@@ -117,8 +117,8 @@ def test_prefix_candidates_collection_unreachable_silently_skipped():
 # _find_species — end-to-end prefix fallback
 # ---------------------------------------------------------------------------
 
-def test_find_species_bacteria_prefix_fallback():
-    """'escherichia_coli' resolves to a strain via the prefix fallback.
+def test_find_species_prefix_fallback():
+    """'escherichia_coli' resolves to a strain in an EnsemblGenomes collection via the prefix fallback.
 
     _prefix_candidates is mocked to isolate _find_species logic from
     the collection-scan details (which are covered by the tests above).
@@ -126,8 +126,8 @@ def test_find_species_bacteria_prefix_fallback():
     correct strain URL is constructed.
     """
     def fake_prefix_candidates(base_url, release, prefix):
-        if "bacteria" in base_url:
-            return [("bacteria_1_collection", "escherichia_coli_k_12")]
+        if base_url.endswith("/fungi"):
+            return [("fungi_ascomycota1_collection", "escherichia_coli_k_12")]
         return []
 
     def fake_fetch(url, timeout=60):
@@ -143,7 +143,7 @@ def test_find_species_bacteria_prefix_fallback():
 
     assert "escherichia_coli_k_12" in cdna_dir
     assert cdna_name == "Escherichia_coli_K_12.test.cdna.all.fa.gz"
-    assert label == "EnsemblBacteria"
+    assert label == "EnsemblGenomes/fungi"
 
 
 def test_find_species_not_found_raises():
@@ -154,3 +154,21 @@ def test_find_species_not_found_raises():
     with patch.object(et, "fetch_text", side_effect=fake_fetch):
         with pytest.raises(et.EnsemblSpeciesNotFound):
             et._find_species("https://ftp.ensembl.org/pub", "current", "made_up_species")
+
+
+# ---------------------------------------------------------------------------
+# download_pinned — accession-keyed FTP
+# ---------------------------------------------------------------------------
+
+_ORGS_FIXTURE = Path(__file__).resolve().parents[2] / "genome" / "tests" / "fixtures" / "ensemblorganisms"
+
+
+def test_download_pinned_keeps_cdna_gzipped_and_records_url(tmp_path):
+    import gzip
+    from types import SimpleNamespace
+    args = SimpleNamespace(pin="GCA_000001405.29/ensembl/2026_04", organisms_base_url=f"file://{_ORGS_FIXTURE}",
+                           output=str(tmp_path / "t.fa.gz"), source_urls=str(tmp_path / "urls.txt"))
+    assert et.download_pinned(args) == 0
+    text = gzip.decompress((tmp_path / "t.fa.gz").read_bytes()).decode()
+    assert ">ENST00000000001.1 cdna" in text and "transcript_biotype:snRNA" in text
+    assert (tmp_path / "urls.txt").read_text().strip().endswith("GCA/000/001/405/29/ensembl/2026_04/geneset/cdna.fa.bgz")

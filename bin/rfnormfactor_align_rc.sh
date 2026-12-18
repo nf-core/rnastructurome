@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Author: Victoria Begley (begley@ebi.ac.uk)
+# Author: Victoria Begley (@Vicbeg)
 # License: MIT
 # rfnormfactor_align_rc.sh — align a set of RNA Framework RC files to their common transcript set.
 #

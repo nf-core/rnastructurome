@@ -9,7 +9,10 @@ include {
     resolveRfNormScoreMethod
     resolveRfNormNormMethod
     resolveReferenceKey
+    normalisationGroupId
     isFourBaseDms
+    normfactorAssay
+    describeAssayConflict
     exactUntreatedPairing
 } from '../utils_nfcore_rnastructurome_pipeline/main'
 
@@ -31,13 +34,13 @@ workflow NORMALISE_REACTIVITIES {
         )
         .map { _sample_id, meta, rc, rci -> [ meta, rc, rci ?: [] ] }
 
-    // Key every sample by its normalisation group (sample_group_replicate) and condition.
+    // Keep the group and replicate separate: joining with '_' can make distinct pairs identical.
     def ch_rc_by_group = ch_rc_with_rci
         .map { meta, rc, rci ->
             if (!meta.sample_group || !meta.replicate) {
                 error("Missing sample_group or replicate for sample '${meta.id}'. rf-norm requires both columns to pair samples safely.")
             }
-            def group     = "${meta.sample_group}_${meta.replicate}".toString()
+            def group     = [ meta.sample_group.toString(), meta.replicate.toString() ]
             def condition = (meta.condition ?: 'treated').toLowerCase()
             [ group, condition, meta, rc, rci ]
         }
@@ -84,10 +87,11 @@ workflow NORMALISE_REACTIVITIES {
                 def samples = entries.collect { entry -> "${entry.meta.id} (${resolveReferenceKey(entry.meta)})" }.sort().join(', ')
                 error("Group '${group}' spans more than one reference: ${samples}. Give each organism its own sample_group.")
             }
-            ['untreated', 'denatured'].each { control ->
-                def ids = entries.findAll { entry -> entry.condition == control }.collect { entry -> entry.meta.id }.sort()
+            // rf-norm takes one RC file per condition, so a second treated sample would be silently ignored.
+            ['treated', 'untreated', 'denatured'].each { condition ->
+                def ids = entries.findAll { entry -> entry.condition == condition }.collect { entry -> entry.meta.id }.sort()
                 if (ids.size() > 1) {
-                    error("Group '${group}' has more than one ${control} sample: ${ids.join(', ')}. Give runs of the same control the same sample name so they are concatenated.")
+                    error("Group '${group}' has more than one ${condition} sample: ${ids.join(', ')}. Give runs of the same sample the same sample name so they are concatenated.")
                 }
             }
             // Always use the treated sample's meta so principle drives scoring-method selection correctly.
@@ -181,19 +185,21 @@ workflow NORMALISE_REACTIVITIES {
             def hasDenatured  = denatured_rc ? true : false
             // Deferred from ch_group_meta: checked here so fuzzy pairing can supply the untreated first.
             if (hasDenatured && !hasUntreated) {
-                error("rf-norm requires an untreated sample for denatured controls in group '${group}'. No untreated was available (neither an exact sample_group+replicate match nor a fuzzy base-token fallback). Add an untreated sample or set --fuzzy_untreated_pairing false.")
+                error("rf-norm requires an untreated sample for denatured controls in group '${group}'. No untreated was available (neither an exact sample_group+replicate match nor a fuzzy base-token fallback). Add an untreated sample or leave --exact_untreated_pairing unset.")
             }
             def principle     = (base_meta.principle ?: '').toLowerCase()
             def scoringMethod = resolveRfNormScoreMethod(principle, hasUntreated)
             def fourBaseDms   = isFourBaseDms(base_meta)
             def normMethod = resolveRfNormNormMethod(scoringMethod, fourBaseDms)
             def gmeta = base_meta + [
-                id                    : group,
+                id                    : normalisationGroupId(group),
                 rfnorm_has_untreated  : hasUntreated,
                 rfnorm_has_denatured  : hasDenatured,
                 rfnorm_scoring_method : scoringMethod,
                 rfnorm_norm_method    : normMethod,
-                four_base_dms         : fourBaseDms
+                four_base_dms         : fourBaseDms,
+                // -4d implies -ni, so the factors and their parsing follow either setting.
+                rfnorm_norm_independent: fourBaseDms || (params.rfnorm_norm_independent as Boolean)
             ]
             [ gmeta, treated_rcs, untreated_rc ?: [], denatured_rc ?: [], rci_files ?: [] ]
         }
@@ -235,6 +241,15 @@ workflow NORMALISE_REACTIVITIES {
                 // to keep the staged lists stable — otherwise resume cache misses every time.
                 def ordered       = entries.sort(false) { a, b -> a.treated.name <=> b.treated.name }
                 def base_meta     = ordered[0].meta
+                // One factor set is scored with one assay's settings, so different assays are never pooled.
+                def assayConflict = describeAssayConflict(ordered.collect { entry -> [ entry.meta.id.toString(), normfactorAssay(entry.meta) ] }.unique())
+                if (assayConflict) {
+                    if (nfForceOn) {
+                        error("rf-normfactor for reference '${ref}' would pool groups from different assays into one set of factors: ${assayConflict}. Run each assay from its own samplesheet, or set --rfnorm_use_normfactor false.")
+                    }
+                    log.warn "Reference '${ref}' has groups from different assays (${assayConflict}), so rf-normfactor is skipped and each group is normalised on its own. Run each assay from its own samplesheet to put an assay's groups on one scale."
+                    return [ ref, false, base_meta, [], [], [] ]
+                }
                 def treated_list  = ordered.collect { entry -> entry.treated }
                 def untreated_all = ordered.collect { entry -> entry.untreated }
                 def denatured_all = ordered.collect { entry -> entry.denatured }
@@ -266,6 +281,7 @@ workflow NORMALISE_REACTIVITIES {
                     rfnorm_scoring_method : scoringMethod,
                     rfnorm_norm_method    : normMethod,
                     four_base_dms         : fourBaseDms,
+                    rfnorm_norm_independent: fourBaseDms || (params.rfnorm_norm_independent as Boolean),
                     nf_treated_order      : treated_list.collect    { f -> f.name },
                     nf_untreated_order    : untreated_order.collect  { f -> f.name },
                     nf_denatured_order    : denatured_list.collect   { f -> f.name }
@@ -312,5 +328,5 @@ workflow NORMALISE_REACTIVITIES {
     xml         = ch_xml          // channel: [ val(meta), path(xml) ]
     plots       = ch_plots        // channel: [ val(meta), path(plots) ]
     rfnorm_log  = ch_rfnorm_log   // channel: [ val(meta), path(log) ]
-    norm_groups = ch_rc_by_group  // channel: [ group, condition, val(meta), path(rc), path(rci) ]
+    norm_groups = ch_rc_by_group  // channel: [ [sample_group, replicate], condition, val(meta), path(rc), path(rci) ]
 }

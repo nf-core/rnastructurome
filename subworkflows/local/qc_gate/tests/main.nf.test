@@ -1,0 +1,115 @@
+nextflow_workflow {
+
+    name "Test Workflow QC_GATE"
+    script "../main.nf"
+    config "${new File('tests/nextflow.config').absolutePath}"
+    workflow "QC_GATE"
+    tag "subworkflows"
+    tag "qc_gate"
+
+    test("an all-NaN replicate correlation warns instead of failing under --qc_gate stop") {
+
+        when {
+            params {
+                outdir  = "$outputDir"
+                qc_gate = 'stop'
+            }
+            workflow {
+                """
+                def matrix = File.createTempFile('pearson', '.csv')
+                matrix.text = "Sample,rep1,rep2\\nrep1,1,NaN\\nrep2,NaN,1\\n"
+                input[0] = Channel.empty()
+                input[1] = Channel.empty()
+                input[2] = Channel.empty()
+                input[3] = Channel.value([:])
+                input[4] = Channel.empty()
+                input[5] = Channel.empty()
+                input[6] = Channel.of([ [ id:'G' ], file(matrix.path) ])
+                input[7] = Channel.empty()
+                """
+            }
+        }
+
+        then {
+            def report = path("${outputDir}/pipeline_info/qc_gate/qc_gate_report.tsv").text
+            assertAll(
+                { assert workflow.success },
+                { assert report.contains('Replicate correlation (Pearson)\tG\tWARN\tno replicate pair could be compared') }
+            )
+        }
+    }
+
+    test("a treated group with no untreated of its own is reported when the run has untreated samples") {
+
+        when {
+            params {
+                outdir  = "$outputDir"
+                qc_gate = 'warn'
+            }
+            workflow {
+                """
+                def summary = { name ->
+                    def tsv = File.createTempFile(name, '.tsv')
+                    tsv.text = "sample\\tcovered\\tmutated_alignments\\tpct_mutated\\tpct_a_muts\\tpct_c_muts\\tpct_g_muts\\tpct_u_muts\\n" +
+                               "\${name}\\t1000\\t123/1000\\t12.3\\t25.0\\t25.0\\t25.0\\t25.0\\n"
+                    file(tsv.path)
+                }
+                input[0] = Channel.empty()
+                input[1] = Channel.empty()
+                input[2] = Channel.empty()
+                input[3] = Channel.value([:])
+                input[4] = Channel.of(
+                    [ [ id:'A_treated', sample_group:'A', replicate:'rep1', condition:'treated' ], summary.call('A_treated') ],
+                    [ [ id:'A_untreated', sample_group:'A', replicate:'rep1', condition:'untreated' ], summary.call('A_untreated') ],
+                    [ [ id:'A_B_treated', sample_group:'A_B', replicate:'rep1', condition:'treated' ], summary.call('A_B_treated') ]
+                )
+                input[5] = Channel.empty()
+                input[6] = Channel.empty()
+                input[7] = Channel.empty()
+                """
+            }
+        }
+
+        then {
+            def report = path("${outputDir}/pipeline_info/qc_gate/qc_gate_report.tsv").text
+            assertAll(
+                { assert workflow.success },
+                { assert report.contains('Untreated control\tA_B_rep1\tWARN') },
+                { assert !report.contains('Untreated control\tA_rep1') }
+            )
+        }
+    }
+
+    test("the QC failure is reported even when the failure file cannot be written") {
+
+        when {
+            params {
+                outdir  = "$outputDir"
+                qc_gate = 'stop'
+            }
+            workflow {
+                """
+                // A folder where the failure file goes makes writing it fail, as an append does on S3
+                new File('${outputDir}/pipeline_info/qc_gate/qc_gate_failed.tsv').mkdirs()
+                def matrix = File.createTempFile('pearson', '.csv')
+                matrix.text = "Sample,rep1,rep2\\nrep1,1,0.1\\nrep2,0.1,1\\n"
+                input[0] = Channel.empty()
+                input[1] = Channel.empty()
+                input[2] = Channel.empty()
+                input[3] = Channel.value([:])
+                input[4] = Channel.empty()
+                input[5] = Channel.empty()
+                input[6] = Channel.of([ [ id:'G' ], file(matrix.path) ])
+                input[7] = Channel.empty()
+                """
+            }
+        }
+
+        then {
+            assertAll(
+                { assert workflow.failed },
+                { assert workflow.stdout.any { it.contains('[QC gate] Replicate correlation (Pearson) failed for G') } }
+            )
+        }
+    }
+}

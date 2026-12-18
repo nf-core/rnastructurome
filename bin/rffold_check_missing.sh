@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Author: Victoria Begley (begley@ebi.ac.uk)
+# Author: Victoria Begley (@Vicbeg)
 # License: MIT
 set -euo pipefail
 

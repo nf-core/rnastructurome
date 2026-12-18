@@ -150,4 +150,100 @@ init_sample,init_sample,''' + fastq + ''',,DMS,MaP,initline,treated,1,Homo sapie
         }
     }
 
+    test("Rejects an underscore in replicate") {
+
+        when {
+            workflow {
+                """
+                def fastq = params.pipelines_testdata_base_path + 'rnastructurome/testdata/HEK293T_untreated_r1.fastq.gz'
+                def samplesheet = new File("$outputDir/samplesheet_init.csv")
+                samplesheet.text = '''sample,sample_id,fastq_1,fastq_2,method,principle,sample_group,condition,replicate,organism,adapter_3p,adapter_5p,umi_pattern
+init_sample,init_sample,''' + fastq + ''',,SHAPE,RT-stop,initline,treated,rep_1,Homo sapiens,,,
+'''
+                input[0] = false
+                input[1] = false
+                input[2] = true
+                input[3] = []
+                input[4] = "$outputDir"
+                input[5] = samplesheet.toString()
+                input[6] = false
+                input[7] = false
+                input[8] = false
+                """
+            }
+        }
+
+        then {
+            assertAll(
+                { assert !workflow.success },
+                { assert path("$metaDir/nextflow.log").text.contains("cannot contain spaces or underscores") }
+            )
+        }
+    }
+
+    test("Rejects rows of one sample that disagree on condition") {
+
+        when {
+            workflow {
+                """
+                def fastq = params.pipelines_testdata_base_path + 'rnastructurome/testdata/HEK293T_untreated_r1.fastq.gz'
+                def samplesheet = new File("$outputDir/samplesheet_init.csv")
+                samplesheet.text = '''sample,sample_id,fastq_1,fastq_2,method,principle,sample_group,condition,replicate,organism,adapter_3p,adapter_5p,umi_pattern
+init_sample,run1,''' + fastq + ''',,SHAPE,RT-stop,initline,treated,1,Homo sapiens,,,
+init_sample,run2,''' + fastq + ''',,SHAPE,RT-stop,initline,untreated,1,Homo sapiens,,,
+'''
+                input[0] = false
+                input[1] = false
+                input[2] = true
+                input[3] = []
+                input[4] = "$outputDir"
+                input[5] = samplesheet.toString()
+                input[6] = false
+                input[7] = false
+                input[8] = false
+                """
+            }
+        }
+
+        then {
+            assertAll(
+                { assert !workflow.success },
+                { assert path("$metaDir/nextflow.log").text.contains("Rows for sample 'init_sample' disagree on condition") }
+            )
+        }
+    }
+
+    test("Merges rows of one sample that differ only in sample_id") {
+
+        when {
+            workflow {
+                """
+                def fastq = params.pipelines_testdata_base_path + 'rnastructurome/testdata/HEK293T_untreated_r1.fastq.gz'
+                def samplesheet = new File("$outputDir/samplesheet_init.csv")
+                samplesheet.text = '''sample,sample_id,fastq_1,fastq_2,method,principle,sample_group,condition,replicate,organism,adapter_3p,adapter_5p,umi_pattern
+init_sample,run1,''' + fastq + ''',,SHAPE,RT-stop,initline,treated,1,Homo sapiens,,,
+init_sample,run2,''' + fastq + ''',,shape,RT-stop,initline,treated,1,Homo sapiens,,,
+'''
+                input[0] = false
+                input[1] = false
+                input[2] = true
+                input[3] = []
+                input[4] = "$outputDir"
+                input[5] = samplesheet.toString()
+                input[6] = false
+                input[7] = false
+                input[8] = false
+                """
+            }
+        }
+
+        then {
+            assertAll(
+                { assert workflow.success },
+                { assert workflow.out.samplesheet.size() == 1 },
+                { assert workflow.out.samplesheet[0][1].size() == 2 }
+            )
+        }
+    }
+
 }
