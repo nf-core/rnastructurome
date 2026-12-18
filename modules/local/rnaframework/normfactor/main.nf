@@ -91,6 +91,15 @@ process RNAFRAMEWORK_RFNORMFACTOR {
         rm -f "${prefix}.norm_factors.txt"
     fi
 
+    # rf-norm cannot scale by a factor of 0 or NaN, so stop here with the samples named instead of failing in rf-norm
+    if [[ -s "${prefix}.norm_factors.txt" ]]; then
+        zero_factor_samples="\$(awk -F'\\t' 'NR == 1 { perbase = (\$2 ~ /^[ACGTU]\$/); next } /^#/ || NF < 2 { next } { bad = 0; if (perbase) { for (i = 2; i <= NF; i++) { if (\$i == "NaN") continue; n = split(\$i, p, ","); if (!(p[n] + 0 > 0)) bad = 1 } } else if (!(\$NF + 0 > 0)) bad = 1; if (bad) print \$1 }' "${prefix}.norm_factors.txt" | paste -sd, - | sed 's/,/, /g')"
+        if [[ -n "\${zero_factor_samples}" ]]; then
+            echo "[RNAFRAMEWORK_RFNORMFACTOR] rf-normfactor gave a normalisation factor of 0 or NaN for \${zero_factor_samples} (reference '${prefix}'; factors in ${prefix}.norm_factors.txt). Over the bases used for normalisation, these treated samples have no reactivity above 0: they show no more modification than their untreated control, often because they are sequenced much less deeply than the other samples, lack signal, or are mislabelled. rf-norm cannot scale by 0, so the run stops here. Check those samples, then leave them out of the samplesheet, or rerun with --rfnorm_use_normfactor false to normalise each sample on its own." >&2
+            exit 1
+        fi
+    fi
+
     # rf-normfactor prints its version banner only under -h and exits non-zero; capture with '|| true'
     # so 'set -o pipefail' does not abort, and fall back to 'unknown' if no version is found.
     """

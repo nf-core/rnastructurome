@@ -10,7 +10,9 @@ nextflow_process {
     tag "rnaframework/normfactor"
     config "./nextflow.config"
 
-    test("rfnormfactor - RC file names starting with a digit") {
+    test("rfnormfactor - RC file names starting with a digit, and a factor of 0 stops the run naming the sample") {
+
+        // These two unrelated BAMs give the treated sample no reactivity above its control, so its factor is 0
 
         setup {
             run("RNAFRAMEWORK_RFCOUNT") {
@@ -60,8 +62,8 @@ nextflow_process {
 
         then {
             assertAll(
-                { assert process.success },
-                { assert process.out.factors.size() == 1 }
+                { assert process.failed },
+                { assert process.stdout.any { line -> line.contains('normalisation factor of 0 or NaN for 125ng_treated') } }
             )
         }
     }
